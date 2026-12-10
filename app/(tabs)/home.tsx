@@ -24,17 +24,12 @@ import {
   useToast,
   type IconName,
 } from '@/components';
-import { useCardInk } from '@/components/CardArt';
+import { useCardInk, type CardArtKind } from '@/components/CardArt';
 import { OptionSheet } from '@/components/OptionSheet';
 import { TxRow } from '@/components/tx/TxRow';
 import { copy } from '@/copy';
 import { useDb } from '@/db/DbProvider';
-import {
-  activeBorrowings,
-  listAccounts,
-  loadRows,
-  needsReviewCount,
-} from '@/db/queries/ledger';
+import { activeBorrowings, listAccounts, loadRows, needsReviewCount } from '@/db/queries/ledger';
 import { getSettings } from '@/db/queries/settings';
 import {
   cardCycle,
@@ -61,6 +56,7 @@ import {
 } from '@/domain/home';
 import { percentOf, spendingInsight } from '@/domain/insights';
 import { formatINR } from '@/domain/money';
+import { useAccountsUi } from '@/state/accountsStore';
 import { useAddSheet } from '@/state/addSheetStore';
 import { useDataStore } from '@/state/dataStore';
 import { useLedgerStore } from '@/state/ledgerStore';
@@ -104,7 +100,10 @@ export default function Home() {
     const accounts = listAccounts(db);
     const settings = getSettings(db);
     // Card cycles can start last month: load from 2 months back to cover them.
-    const cycleRows = loadRows(db, { start: monthRange(shiftMonth(monthKeyOf(now), -2)).start, end: now + 1 });
+    const cycleRows = loadRows(db, {
+      start: monthRange(shiftMonth(monthKeyOf(now), -2)).start,
+      end: now + 1,
+    });
     return {
       rows,
       summary: monthSummary(rows),
@@ -135,7 +134,12 @@ export default function Home() {
 
   const quick: { icon: IconName; label: string; onPress: () => void; id: string }[] = [
     { id: 'extra', icon: 'plus', label: H.quick.extra, onPress: () => showAdd('inc') },
-    { id: 'cash', icon: 'cash', label: H.quick.cash, onPress: () => showAdd('exp', { cash: true }) },
+    {
+      id: 'cash',
+      icon: 'cash',
+      label: H.quick.cash,
+      onPress: () => showAdd('exp', { cash: true }),
+    },
     { id: 'borrowed', icon: 'hour', label: H.quick.borrowed, onPress: () => showAdd('bor') },
     { id: 'export', icon: 'dl', label: H.quick.export, onPress: () => toast.show(H.exportSoon) },
   ];
@@ -204,7 +208,9 @@ export default function Home() {
             >
               <Icon name="bell" size={22} />
               {data.review > 0 ? (
-                <View style={[styles.bellBadge, { backgroundColor: t.c.exp, borderColor: t.c.canvas }]}>
+                <View
+                  style={[styles.bellBadge, { backgroundColor: t.c.exp, borderColor: t.c.canvas }]}
+                >
                   <AppText variant="micro" style={{ color: HERO.badgeInk, letterSpacing: 0 }}>
                     {data.review > 99 ? '99+' : String(data.review)}
                   </AppText>
@@ -215,7 +221,10 @@ export default function Home() {
         </View>
 
         {/* Hero */}
-        <View style={[styles.hero, { backgroundColor: t.c.brand, boxShadow: HERO.shadow }]} testID="home-hero">
+        <View
+          style={[styles.hero, { backgroundColor: t.c.brand, boxShadow: HERO.shadow }]}
+          testID="home-hero"
+        >
           <Pattern kind="hero" />
           <View style={styles.heroInner}>
             <View style={styles.between}>
@@ -244,7 +253,14 @@ export default function Home() {
             <View style={styles.heroBoxes}>
               <HeroBox
                 label={H.income}
-                money={<Money paise={data.summary.income} kind="inc" weight="semibold" style={{ color: HERO.inc, fontSize: 16 }} />}
+                money={
+                  <Money
+                    paise={data.summary.income}
+                    kind="inc"
+                    weight="semibold"
+                    style={{ color: HERO.inc, fontSize: 16 }}
+                  />
+                }
                 sub={
                   data.summary.income === 0
                     ? H.noCredits
@@ -253,7 +269,14 @@ export default function Home() {
               />
               <HeroBox
                 label={H.spent}
-                money={<Money paise={data.summary.spent} kind="exp" weight="semibold" style={{ color: HERO.exp, fontSize: 16 }} />}
+                money={
+                  <Money
+                    paise={data.summary.spent}
+                    kind="exp"
+                    weight="semibold"
+                    style={{ color: HERO.exp, fontSize: 16 }}
+                  />
+                }
                 sub={H.allSpend}
               />
             </View>
@@ -287,7 +310,11 @@ export default function Home() {
         </View>
 
         {/* Borrowed due */}
-        <Pressable onPress={() => router.navigate('/borrowed')} accessibilityRole="button" testID="home-borrowed">
+        <Pressable
+          onPress={() => router.navigate('/borrowed')}
+          accessibilityRole="button"
+          testID="home-borrowed"
+        >
           <Card style={[styles.borrowed, { borderColor: t.c.warn }]}>
             <Tile icon="hour" size={40} iconSize={20} bg="warnSoft" fg="warn" radius={12} />
             <View style={styles.flex1}>
@@ -295,13 +322,21 @@ export default function Home() {
                 {H.borrowedDue}
               </AppText>
               <View style={[styles.row, { gap: 8, flexWrap: 'wrap' }]}>
-                <Money paise={data.borrowed.total} variant="title" weight="bold" style={{ fontSize: 20 }} />
+                <Money
+                  paise={data.borrowed.total}
+                  variant="title"
+                  weight="bold"
+                  style={{ fontSize: 20 }}
+                />
                 {data.borrowed.total === 0 ? (
                   <AppText variant="caption" color="muted">
                     {H.nothingBorrowed}
                   </AppText>
                 ) : data.borrowed.dueThisMonth > 0 ? (
-                  <Badge label={H.dueThisMonth(formatINR(data.borrowed.dueThisMonth, { masked }))} tone="warn" />
+                  <Badge
+                    label={H.dueThisMonth(formatINR(data.borrowed.dueThisMonth, { masked }))}
+                    tone="warn"
+                  />
                 ) : null}
               </View>
             </View>
@@ -334,7 +369,11 @@ export default function Home() {
         {/* My cards */}
         <View style={[styles.between, styles.sectionHead]}>
           <AppText variant="section">{H.myCards}</AppText>
-          <Pressable onPress={() => router.navigate('/accounts')} accessibilityRole="button" hitSlop={10}>
+          <Pressable
+            onPress={() => router.navigate('/accounts')}
+            accessibilityRole="button"
+            hitSlop={10}
+          >
             <AppText variant="caption" color="link" style={{ fontSize: 13 }}>
               {H.manage}
             </AppText>
@@ -351,17 +390,37 @@ export default function Home() {
             const cycle = stmt ? cardCycle(stmt, c.dueDay ?? stmt, now) : null;
             const range = cycle ?? monthRange(monthKeyOf(now));
             const used = cardUnbilled(data.cycleRows, c.id, range.start, range.end);
-            const due = cycle && c.dueDay ? H.due(formatDayMonth(cycle.due.y, cycle.due.m, cycle.due.d)) : '';
+            const due =
+              cycle && c.dueDay ? H.due(formatDayMonth(cycle.due.y, cycle.due.m, cycle.due.d)) : '';
             return (
-              <HomeCard key={c.id} nickname={c.nickname} last4={c.last4 ?? ''} used={used} limit={c.creditLimit} due={due} />
+              <HomeCard
+                art={cards.indexOf(c) % 2 === 0 ? 'pattern' : 'gradient'}
+                key={c.id}
+                nickname={c.nickname}
+                last4={c.last4 ?? ''}
+                used={used}
+                limit={c.creditLimit}
+                due={due}
+              />
             );
           })}
           {banks.map((b) => {
             const flow = bankFlow(data.rows, b.id);
-            return <BankCard key={b.id} nickname={b.nickname} last4={b.last4 ?? ''} inP={flow.in} out={flow.out} />;
+            return (
+              <BankCard
+                key={b.id}
+                nickname={b.nickname}
+                last4={b.last4 ?? ''}
+                inP={flow.in}
+                out={flow.out}
+              />
+            );
           })}
           <Pressable
-            onPress={() => router.navigate('/accounts')}
+            onPress={() => {
+              useAccountsUi.getState().requestAdd('card');
+              router.navigate('/accounts');
+            }}
             accessibilityRole="button"
             style={[styles.addCard, { borderColor: t.c.strong }]}
           >
@@ -377,7 +436,12 @@ export default function Home() {
           <View style={[styles.insight, { backgroundColor: t.c.insBg }]} testID="home-insight">
             <Icon name="spark" size={20} color="insAc" />
             <InsightText
-              parts={H.insight(insight.percent, insight.direction, insight.name, monthName(shiftMonth(month, -1)))}
+              parts={H.insight(
+                insight.percent,
+                insight.direction,
+                insight.name,
+                monthName(shiftMonth(month, -1)),
+              )}
             />
           </View>
         ) : null}
@@ -410,11 +474,15 @@ export default function Home() {
                 <Pressable
                   key={c.categoryId}
                   testID={`home-cat-${c.categoryId}`}
-                  onPress={() => goLedger(c.categoryId > 0 ? { categoryId: c.categoryId } : { type: 'debit' })}
+                  onPress={() =>
+                    goLedger(c.categoryId > 0 ? { categoryId: c.categoryId } : { type: 'debit' })
+                  }
                   accessibilityRole="button"
                   style={styles.catRow}
                 >
-                  <View style={[styles.dot, { backgroundColor: slotColor(t.chart, c.colorSlot) }]} />
+                  <View
+                    style={[styles.dot, { backgroundColor: slotColor(t.chart, c.colorSlot) }]}
+                  />
                   <AppText style={styles.flex1} numberOfLines={1}>
                     {c.name}
                   </AppText>
@@ -436,7 +504,12 @@ export default function Home() {
         {/* Recent transactions */}
         <View style={[styles.between, styles.sectionHead, { marginBottom: 10 }]}>
           <AppText variant="section">{H.recent}</AppText>
-          <Pressable onPress={() => goLedger()} accessibilityRole="button" hitSlop={10} style={styles.row}>
+          <Pressable
+            onPress={() => goLedger()}
+            accessibilityRole="button"
+            hitSlop={10}
+            style={styles.row}
+          >
             <AppText variant="caption" color="link" style={{ fontSize: 13 }}>
               {H.seeAll}
             </AppText>
@@ -453,7 +526,12 @@ export default function Home() {
               <AppText color="sub" align="center">
                 {H.noTxBody}
               </AppText>
-              <Button label={H.addFirst} icon="plus" onPress={() => showAdd('exp')} testID="home-add-first" />
+              <Button
+                label={H.addFirst}
+                icon="plus"
+                onPress={() => showAdd('exp')}
+                testID="home-add-first"
+              />
             </View>
           ) : (
             data.recent.map((r, i) => (
@@ -494,22 +572,17 @@ function ymd(ts: number): [number, number, number] {
   return [k[0] ?? 0, k[1] ?? 1, k[2] ?? 1];
 }
 
-function HeroBox({
-  label,
-  money,
-  sub,
-}: {
-  label: string;
-  money: React.ReactNode;
-  sub: string;
-}) {
+function HeroBox({ label, money, sub }: { label: string; money: React.ReactNode; sub: string }) {
   return (
     <View style={[styles.heroBox, { backgroundColor: HERO.glass }]}>
       <AppText variant="caption" weight="regular" style={{ color: ON_PATTERN.ink, opacity: 0.75 }}>
         {label}
       </AppText>
       {money}
-      <AppText numberOfLines={1} style={{ color: ON_PATTERN.ink, opacity: 0.7, fontSize: 10.5, lineHeight: 14 }}>
+      <AppText
+        numberOfLines={1}
+        style={{ color: ON_PATTERN.ink, opacity: 0.7, fontSize: 10.5, lineHeight: 14 }}
+      >
         {sub}
       </AppText>
     </View>
@@ -522,37 +595,52 @@ function HomeCard({
   used,
   limit,
   due,
+  art,
 }: {
+  art: CardArtKind;
   nickname: string;
   last4: string;
   used: number;
   limit: number | null;
   due: string;
 }) {
-  const ink = useCardInk();
+  const ink = useCardInk(art);
   const pct = Math.min(1, utilisation(used, limit));
   return (
     <CardArt
       nickname={nickname}
       last4={last4}
+      art={art}
       height={164}
       style={styles.cardArt}
       footer={
         <View>
           <View style={styles.between}>
             <View style={[styles.row, { gap: 4 }]}>
-              <Money paise={used} sign="none" variant="caption" style={{ color: ink, fontSize: 11 }} />
+              <Money
+                paise={used}
+                sign="none"
+                variant="caption"
+                style={{ color: ink, fontSize: 11 }}
+              />
               {limit ? (
                 <>
                   <AppText style={[styles.cardSmall, { color: ink }]}>{copy.home.of}</AppText>
-                  <Money paise={limit} sign="none" variant="caption" style={{ color: ink, fontSize: 11 }} />
+                  <Money
+                    paise={limit}
+                    sign="none"
+                    variant="caption"
+                    style={{ color: ink, fontSize: 11 }}
+                  />
                 </>
               ) : null}
             </View>
             {due ? <AppText style={[styles.cardSmall, { color: ink }]}>{due}</AppText> : null}
           </View>
           <View style={[styles.bar, { backgroundColor: withAlpha(ink, 0.2) }]}>
-            <View style={[styles.barFill, { width: `${Math.round(pct * 100)}%`, backgroundColor: ink }]} />
+            <View
+              style={[styles.barFill, { width: `${Math.round(pct * 100)}%`, backgroundColor: ink }]}
+            />
           </View>
         </View>
       }
@@ -560,7 +648,17 @@ function HomeCard({
   );
 }
 
-function BankCard({ nickname, last4, inP, out }: { nickname: string; last4: string; inP: number; out: number }) {
+function BankCard({
+  nickname,
+  last4,
+  inP,
+  out,
+}: {
+  nickname: string;
+  last4: string;
+  inP: number;
+  out: number;
+}) {
   const t = useTheme();
   const c = BANK_CARD[t.name];
   return (
@@ -575,7 +673,11 @@ function BankCard({ nickname, last4, inP, out }: { nickname: string; last4: stri
         <Rect width="100%" height="100%" fill="url(#bankg)" />
       </Svg>
       <View style={styles.between}>
-        <AppText weight="semibold" numberOfLines={1} style={{ color: c.ink, fontSize: 14, flexShrink: 1 }}>
+        <AppText
+          weight="semibold"
+          numberOfLines={1}
+          style={{ color: c.ink, fontSize: 14, flexShrink: 1 }}
+        >
           {nickname}
         </AppText>
         <AppText variant="caption" style={{ color: c.ink, opacity: 0.75 }}>
@@ -604,8 +706,20 @@ const styles = StyleSheet.create({
   rowGap12: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   flex1: { flex: 1 },
-  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   bellBadge: {
     position: 'absolute',
     top: 5,
@@ -656,7 +770,12 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 14,
   },
-  reviewBtn: { height: 36, paddingHorizontal: 14, borderRadius: RADIUS.pill, justifyContent: 'center' },
+  reviewBtn: {
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    justifyContent: 'center',
+  },
   sectionHead: { marginTop: 24, marginBottom: 12, marginHorizontal: 2 },
   cardsScroll: { marginHorizontal: -SCREEN_PAD },
   cards: { gap: 12, paddingHorizontal: SCREEN_PAD, paddingBottom: 18 },
@@ -664,7 +783,12 @@ const styles = StyleSheet.create({
   cardSmall: { fontSize: 11, lineHeight: 14, opacity: 0.9 },
   bar: { height: 4, borderRadius: 2, marginTop: 5, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 2 },
-  bankCard: { borderRadius: RADIUS.cardArt, overflow: 'hidden', paddingVertical: 16, paddingHorizontal: 18 },
+  bankCard: {
+    borderRadius: RADIUS.cardArt,
+    overflow: 'hidden',
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+  },
   bankDigits: { fontSize: 15, letterSpacing: 2.1, marginTop: 42, fontWeight: '500' },
   addCard: {
     width: 120,
@@ -676,7 +800,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  insight: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16 },
+  insight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+  },
   catCard: { marginTop: 20, padding: 16, gap: 16 },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
   dot: { width: 10, height: 10, borderRadius: 5 },

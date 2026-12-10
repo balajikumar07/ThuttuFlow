@@ -23,6 +23,8 @@ export function listAccounts(db: AppDb): (AccountRef & {
   creditLimit: number | null;
   statementDay: number | null;
   dueDay: number | null;
+  smsKeyword: string | null;
+  smsTracking: boolean;
 })[] {
   return db
     .select({
@@ -34,6 +36,8 @@ export function listAccounts(db: AppDb): (AccountRef & {
       creditLimit: accounts.creditLimit,
       statementDay: accounts.statementDay,
       dueDay: accounts.dueDay,
+      smsKeyword: accounts.smsKeyword,
+      smsTracking: accounts.smsTracking,
     })
     .from(accounts)
     .where(isNull(accounts.archivedAt))

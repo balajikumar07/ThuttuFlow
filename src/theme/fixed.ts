@@ -3,7 +3,7 @@
  * They do not change with Day/Dark. These are the only hex values allowed
  * outside tokens.ts and chartPalettes.ts (see the ESLint rule).
  */
-import type { ThemeName } from './tokens';
+import type { Scheme, ThemeName } from './tokens';
 
 /** Brand-on-light used on Screen W (image + white glass). From `BRAND_LIGHT`. */
 export const BRAND_LIGHT: Record<ThemeName, string> = { ocean: '#186663', heritage: '#138E8A' };
@@ -113,4 +113,19 @@ export const HERO = {
 export const BANK_CARD: Record<ThemeName, { from: string; to: string; ink: string }> = {
   ocean: { from: '#186663', to: '#0B4A50', ink: '#EAF1F0' },
   heritage: { from: '#E9962E', to: '#C9711B', ink: '#2A120C' },
+};
+
+/** Second credit-card art (`cardArt({art:'grad'})`): gradient with rings and a bottom stripe. */
+export const CARD_GRAD: Record<
+  ThemeName,
+  { from: string; to: string; ring: string; stripe: string; ink: string }
+> = {
+  ocean: { from: '#0E5A5E', to: '#022A33', ring: '#D2AF94', stripe: '#D2AF94', ink: '#EAF1F0' },
+  heritage: { from: '#B8321E', to: '#6E1C10', ring: '#F2C14E', stripe: '#E9962E', ink: '#FFF4E8' },
+};
+
+/** "Under 80%" bar colour on Accounts (`teal()` in the design). */
+export const LIMIT_OK: Record<ThemeName, Record<Scheme, string>> = {
+  ocean: { day: '#186663', dark: '#3FB8B1' },
+  heritage: { day: '#138E8A', dark: '#2FC2BC' },
 };

@@ -18,7 +18,7 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 | Screen 4 — Add entry sheet | 👀 Waiting for owner review | Built 2026-12-10 |
 | Screen 3 — Ledger + detail sheet | 👀 Waiting for owner review | Built 2026-12-10 |
 | Screen 2 — Home on real data | 👀 Waiting for owner review | Done together with Screen 2 |
-| Screen 6 — Accounts, cards, limits | ⬜ | Frames 6A–6E |
+| Screen 6 — Accounts, cards, limits | 👀 Waiting for owner review | Built 2026-12-10 (frames 6A–6E, 6D = masked); also fixed the 1D SMS spinner |
 | Screen 5 — Borrowed | ⬜ | |
 | Screen 7 — Profile, career, settings | ⬜ | |
 | Screen 8 — Reports and backup | ⬜ | |
@@ -297,7 +297,7 @@ The owner asked for these 5 steps in one go. Home went straight to the database,
 - **Checks:** typecheck ✅, lint ✅, tests ✅ (16 suites, 223 tests), Android bundle export ✅.
 
 ### Not done yet / differences from the design
-- **Borrowed and Accounts tabs** are placeholders until Screens 5 and 6. Manage, Add card and the Borrowed due card open them.
+- **Borrowed tab** is a placeholder until Screen 5. (Accounts was built in Screen 6.)
 - **Profile:** there is no name yet (Screen 7), so Home says "Welcome back" and the avatar shows a person icon instead of "BK".
 - **Backup nudge** on Home waits for Screen 8 (backups).
 - **Export** buttons show "arrives with Reports" until Screen 8.
@@ -336,6 +336,69 @@ The owner asked for these 5 steps in one go. Home went straight to the database,
 5. **Ledger:**
    - Search "tea" or an amount; try the Type chip and Date ↑/↓.
    - Tap a row: edit the note or category, or set Self-transfer, then **Save changes**. Home totals follow.
+
+## Screen 6 — Accounts, cards, limits (built 2026-12-10)
+
+### Done
+- **6A · Accounts tab** (`app/(tabs)/accounts.tsx`):
+  - Header with the eye (mask) and month pill. The summary shows Money in, Money out and Card dues.
+    - Money in and out add up every bank account's flow for the month.
+    - Card dues add up each card's unbilled spend in its current cycle.
+  - **Bank accounts:** SMS on/paused pill, Inflow / Outflow / Net for the month, a "₹X moved to your own accounts (not spending)" line, and **View in Ledger** (opens the Ledger filtered to that account).
+  - **Credit cards:** card art alternates between the pattern and the gradient style. Each card shows:
+    - unbilled spend and its cycle dates
+    - a usage bar of the limit (teal under 30 %, amber from 30 %, red from 70 %)
+    - "Bill on" and "Due" pills
+    - **Log bill payment**
+  - **Limits:** each category's spend against its monthly limit, highest % first (amber from 80 %, red from 100 %), with a legend and **Edit**.
+  - Add bank and Add card. Home's **Add card** now opens Accounts with the Add card sheet already showing.
+- **6B · Add / edit account sheet** (`src/components/accounts/AccountSheet.tsx`):
+  - Bank / Credit card switch (new accounts only) with a live preview.
+  - Fields: nickname, bank name, last 4 (digits only, counter; anything other than exactly 4 digits is refused), SMS keyword, SMS tracking toggle.
+  - Cards also have a credit limit and statement and due days (1–31 picker).
+  - **Archive** (when editing) asks first. It hides the account and keeps its history. The cash account can't be archived.
+- **6C · Log bill payment sheet** (`src/components/accounts/BillSheet.tsx`):
+  - From bank → card. Amount: Full (unbilled), Minimum (5 %, rounded up to a rupee) or Custom. Paid on: today and the 6 days before.
+  - If a bank debit SMS from that bank with the same amount is found within a day, it is shown and turned into the card-bill transfer, so the money isn't counted twice. Otherwise a manual transfer is saved.
+  - Always saved as a **transfer**, never as spending (shown on the sheet).
+- **6E · Edit limits sheet** (`src/components/accounts/LimitsSheet.tsx`): per category "Set limit" → ₹ field, monthly total, Save (replaces the whole set).
+- **Rules and tests:**
+  - `src/domain/accounts.ts`: bank flows, card usage, minimum due, limit tones and rows, form validation, SMS keyword cleaning, bill amount.
+  - `src/db/queries/accounts.ts`: save and archive account, budgets, SMS bill match, save bill payment.
+  - `__tests__/accounts.test.tsx` (14): rules, real-DB queries, the SMS permission fix, 6A (including masked), the Add card intent, 6B, 6C and 6E.
+- **Checks:** typecheck ✅, lint ✅, tests ✅ (17 suites, 237 tests), Android bundle export ✅.
+
+### Fix in Screen 1 (1D)
+- **"Allow and start tracking" kept spinning in Expo Go:** Expo Go can't hold the SMS permission, so Android's request never answered.
+- **Fixed** (`src/platform/smsPermission.ts`):
+  - In Expo Go the request is skipped. Setup finishes in manual mode with "Manual mode for now. SMS needs the installed app."
+  - In the APK the request gives up after 60 s and falls back to manual.
+
+### Not done yet / differences from the design
+- **"Alert me at 80 % and 100 %"** toggle (6E) is left out. Alerts need `expo-notifications`, a new package; ask at Phase 9/10.
+- **Card cycles** always show the current cycle. The month pill changes bank flows and limits only.
+- **Bill "Paid on"** goes back 7 days only (no calendar package). The Custom amount is a plain ₹ field.
+- **Bank flows count transfers** in Inflow and Outflow, and show transfers out on their own line as "not spending".
+- **Account delete:** only Archive. Nothing is ever deleted.
+
+### New UI, needs review
+- **Bank name** field in 6B (optional).
+- **Empty states** for banks, cards and limits.
+- **"No credit limit set"** text on a card without a limit.
+- **"Set limit"** flow in 6E (button turns into a ₹ field).
+- **No bank account** note in 6C.
+- **"Manual mode for now…"** message in 1D when running in Expo Go.
+
+### How to see it on the phone
+1. `npm start` (or press `r`), then scan the QR code and unlock.
+2. Tap the **Accounts** tab.
+   - Check the bank and card rows, then tap the eye: every amount turns into ₹ •••••.
+   - Switch the month pill.
+3. **Add card:** type a nickname and 4 digits, a limit, and statement and due days, then tap **Save card**. Also try Home → **Add card**.
+4. Tap a card → change the due day → Save. Tap a card → **Archive**.
+5. **Log bill payment** → pick Full / Minimum / Custom → Save. The Ledger shows a Card bill transfer, and Home's Spent doesn't change.
+6. **Limits → Edit** → Set limit on Food → ₹5,000 → Save. The bar fills as you add Food expenses.
+7. To check the 1D fix: long-press the Home avatar → **Reset setup and start again (dev)** → go to 1D → **Allow and start tracking**. It moves on at once.
 
 ## Phase 10 hardening checklist (owner approved the goals, 2026-12-10)
 Goals: make copying slow and painful, and keep nothing valuable inside the app.

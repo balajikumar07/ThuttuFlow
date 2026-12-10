@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { PermissionsAndroid, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
@@ -21,27 +21,11 @@ import { finishOnboarding } from '@/db/queries/onboarding';
 import { getSettings, setSetting } from '@/db/queries/settings';
 import { formatDateTimeIST } from '@/domain/dates';
 import { backFromStep, useOnboardingStep } from '@/navigation/onboardingNav';
+import { requestSmsPermission } from '@/platform/smsPermission';
 import { useLockStore } from '@/state/lockStore';
 import { useTheme } from '@/theme';
 
 const T = copy.onboarding.tracking;
-
-/** Asks for READ_SMS + RECEIVE_SMS. Only true when both are granted. */
-async function requestSms(): Promise<boolean> {
-  if (Platform.OS !== 'android') return false;
-  try {
-    const r = await PermissionsAndroid.requestMultiple([
-      PermissionsAndroid.PERMISSIONS.READ_SMS,
-      PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
-    ]);
-    return (
-      r[PermissionsAndroid.PERMISSIONS.READ_SMS] === PermissionsAndroid.RESULTS.GRANTED &&
-      r[PermissionsAndroid.PERMISSIONS.RECEIVE_SMS] === PermissionsAndroid.RESULTS.GRANTED
-    );
-  } catch {
-    return false;
-  }
-}
 
 /** 1D · Permissions: two equal paths, Auto-SMS or manual only. Both finish onboarding. */
 export default function Tracking() {
@@ -71,9 +55,12 @@ export default function Tracking() {
 
   const allow = async () => {
     setBusy(true);
-    const granted = await requestSms();
+    const r = await requestSmsPermission();
     setBusy(false);
-    finish(granted, granted ? T.started : T.denied);
+    finish(
+      r === 'granted',
+      r === 'granted' ? T.started : r === 'unavailable' ? T.expoGo : T.denied,
+    );
   };
 
   return (
