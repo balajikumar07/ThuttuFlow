@@ -137,12 +137,7 @@ function Gallery(p: GalleryProps) {
           <MoneySamples />
         </Section>
         <Section title={G.sections.buttons}>
-          <Button label={SAMPLE.buttons.primary} />
-          <Button label={SAMPLE.buttons.secondary} variant="secondary" icon="pencil" />
-          <Button label={SAMPLE.buttons.ghost} variant="ghost" icon="keypad" />
-          <Button label={SAMPLE.buttons.dashed} variant="dashed" icon="plus" />
-          <Button label={SAMPLE.buttons.disabled} disabled />
-          <Button label={SAMPLE.buttons.primary} loading />
+          <ButtonSamples />
         </Section>
         <Section title={G.sections.chips}>
           <ChipSamples />
@@ -292,6 +287,28 @@ function MoneySamples() {
         <Money paise={SAMPLE.money.transfer} kind="xfer" />
         <Money paise={-SAMPLE.money.spent} />
       </View>
+    </>
+  );
+}
+
+/** Each sample button shows a toast, so a tap visibly does something. */
+function ButtonSamples() {
+  const toast = useToast();
+  const tapped = (label: string) => () => toast.show(`${G.tapped}: ${label}`);
+  const B = SAMPLE.buttons;
+  return (
+    <>
+      <Button label={B.primary} onPress={tapped(B.primary)} />
+      <Button
+        label={B.secondary}
+        variant="secondary"
+        icon="pencil"
+        onPress={tapped(B.secondary)}
+      />
+      <Button label={B.ghost} variant="ghost" icon="keypad" onPress={tapped(B.ghost)} />
+      <Button label={B.dashed} variant="dashed" icon="plus" onPress={tapped(B.dashed)} />
+      <Button label={B.disabled} disabled onPress={tapped(B.disabled)} />
+      <Button label={B.primary} loading />
     </>
   );
 }
@@ -479,7 +496,16 @@ function DbCheck() {
   const [err, setErr] = useState<string | null>(null);
   const run = async () => {
     try {
-      const enc = await checkEncryption(sqlite);
+      // Expo Go has no encryption to prove, so skip reading the file header there.
+      const enc: EncryptionCheck =
+        mode === 'dev-plain'
+          ? {
+              cipherVersion: null,
+              headerEncrypted: false,
+              path: sqlite.databasePath,
+              sizeBytes: null,
+            }
+          : await checkEncryption(sqlite);
       const cats = db.select({ n: count() }).from(categories).get()?.n ?? 0;
       const cash =
         db.select({ n: count() }).from(accounts).where(eq(accounts.type, 'cash')).get()?.n ?? 0;

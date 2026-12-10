@@ -10,7 +10,7 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 
 | Step | Status | Notes |
 |---|---|---|
-| Phase 0 — Foundation (project, tokens, components, DB) | 👀 Waiting for owner review | Built 2026-12-09; switched to Expo Go 2026-12-10. Code checks green; waiting for the phone check in Expo Go |
+| Phase 0 — Foundation (project, tokens, components, DB) | ✅ Approved | Built 2026-12-09; switched to Expo Go and checked on the owner's S24 2026-12-10 |
 | Screen W — Welcome | ⬜ | |
 | Screen 1 — Onboarding 1A–1D | ⬜ | |
 | Screen 0 — App lock + Forgot PIN | ⬜ | Frames 0A–0H |
@@ -110,8 +110,15 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 - The gallery's Database check shows "DEV · not encrypted" in Expo Go.
 - Checks: typecheck ✅, lint ✅, tests ✅ (9 suites, 138 tests).
 
+### Phone check (2026-12-10, Galaxy S24, Expo Go)
+- The app and the gallery load. Theme, mode and mask switches work.
+- Database check: "DEV · not encrypted", 22 categories and 1 cash account.
+- Fixes made during the check:
+  - Expo Go is now detected with `isRunningInExpoGo()` from `expo`. `Constants.executionEnvironment` didn't detect it, so the app tried the encrypted DB and stopped.
+  - The gallery's sample buttons now show a toast when tapped.
+  - The Database check skips the file-header read in Expo Go (that read failed there).
+
 ### Not done yet
-- **Phone check in Expo Go** (steps at the bottom).
 - **Encrypted-on-device proof** ("plain sqlite3 can't read the file"): moved to Phase 10, because Expo Go can't run SQLCipher.
 
 ### Decisions made in Phase 0 (beyond the brief)
@@ -128,8 +135,8 @@ Goals: make copying slow and painful, and keep nothing valuable inside the app.
 Nothing here is built yet. Items marked (dep) need dependency approval at Phase 10.
 
 **Source**
-- [ ] Private GitHub repo. Never commit keystores, `.env` or passwords; scan before every push.
-- [ ] `LICENSE`: proprietary, all rights reserved.
+- [x] Private GitHub repo (`balajikumar07/ThuttuFlow`, checked private 2026-12-10). Never commit keystores, `.env` or passwords; scan before every push.
+- [x] `LICENSE`: proprietary, all rights reserved.
 - [ ] No secrets in code. The DB key is generated per phone and kept in the Android Keystore.
 
 **Release build (no new packages)**

@@ -10,9 +10,9 @@ export type DbMode = 'encrypted' | 'dev-plain';
 export const DB_NAME = 'thuttuflow.db';
 export const DEV_DB_NAME = 'thuttuflow-dev.db';
 
-/** `executionEnvironment` comes from expo-constants: 'storeClient' means Expo Go. */
-export function dbModeFor(executionEnvironment: string | undefined): DbMode {
-  return executionEnvironment === 'storeClient' ? 'dev-plain' : 'encrypted';
+/** `inExpoGo` comes from `isRunningInExpoGo()` (package `expo`), true only inside Expo Go. */
+export function dbModeFor(inExpoGo: boolean): DbMode {
+  return inExpoGo === true ? 'dev-plain' : 'encrypted';
 }
 
 export function dbNameFor(mode: DbMode): string {

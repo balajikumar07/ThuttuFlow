@@ -67,6 +67,7 @@ export const copy = {
     dbRun: 'Run check',
     dbEncrypted: 'Encrypted on disk',
     dbPlain: 'NOT encrypted: plain SQLite header found',
+    tapped: 'Tapped',
     dbDevPlain: 'DEV · not encrypted (Expo Go test database, fake data only)',
     toast: 'Expense saved · −₹349.50 · Groceries',
     showToast: 'Show toast',

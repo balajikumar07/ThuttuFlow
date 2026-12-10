@@ -7,7 +7,7 @@
  */
 import { drizzle, type ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
-import Constants from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 import { getRandomBytes } from 'expo-crypto';
 import { File } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
@@ -71,7 +71,7 @@ async function getOrCreateKey(): Promise<string> {
 
 /** Opens the right database for where the app is running (see dbMode.ts). */
 export function openDb(): Promise<OpenedDb> {
-  return dbModeFor(Constants.executionEnvironment) === 'dev-plain'
+  return dbModeFor(isRunningInExpoGo()) === 'dev-plain'
     ? openDevPlainDb()
     : openEncryptedDb();
 }
