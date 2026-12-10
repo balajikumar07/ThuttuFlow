@@ -71,6 +71,15 @@ describe('Welcome screen', () => {
     expect(screen.getByText('freedom')).toBeTruthy();
   });
 
+  it('sizes the photo to the screen, not to the image file', async () => {
+    await renderIn('ocean');
+    const img = screen.getByTestId('welcome-photo');
+    expect(img.props.style).toEqual(
+      expect.objectContaining({ position: 'absolute', width: '100%', height: '100%' }),
+    );
+    expect(img.props.resizeMode).toBe('cover');
+  });
+
   it('colours "freedom" with the theme brand colour', async () => {
     await renderIn('heritage');
     const word = screen.getByText('freedom');

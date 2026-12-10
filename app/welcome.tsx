@@ -56,9 +56,12 @@ export default function Welcome() {
     <GestureDetector gesture={pan}>
       <View testID="welcome" style={[styles.root, { backgroundColor: WELCOME.photoFallback }]}>
         <Image
+          testID="welcome-photo"
           source={BG}
           resizeMode="cover"
-          style={StyleSheet.absoluteFill}
+          // Explicit size: without it Image uses the file's own size (736×1592) and only the
+          // top-left corner shows.
+          style={styles.photo}
           accessibilityIgnoresInvertColors
         />
         <StatusBar style="dark" />
@@ -173,6 +176,7 @@ function Bob({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  photo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   top: { paddingHorizontal: 16 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   emblem: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
