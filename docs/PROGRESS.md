@@ -11,7 +11,7 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 | Step | Status | Notes |
 |---|---|---|
 | Phase 0 — Foundation (project, tokens, components, DB) | ✅ Approved | Built 2026-12-09; switched to Expo Go and checked on the owner's S24 2026-12-10 |
-| Screen W — Welcome | ⬜ | |
+| Screen W — Welcome | 👀 Waiting for owner review | Built 2026-12-10 |
 | Screen 1 — Onboarding 1A–1D | ⬜ | |
 | Screen 0 — App lock + Forgot PIN | ⬜ | Frames 0A–0H |
 | Screen 2 — Home | ⬜ | Frames 2A–2D, fixture data first |
@@ -130,6 +130,46 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 - A new setting, `block_screenshots` (default on, per DECISIONS), will drive screenshot and recents blocking in Screen 0.
 - Category names follow DECISIONS.md ("Food and dining"), not the brief's "&".
 
+## Screen W — Welcome
+
+### Done
+- **`app/welcome.tsx`:** the full-bleed photo (`assets/images/welcome-bg.jpg`, copied from `design/assets`), the brand row, the glass quote card, and the bottom fade with:
+  - the tagline
+  - a bobbing chevron
+  - "Swipe up to start"
+  - "100% On-Device • Zero Cloud"
+- **Theme colour:** only the emblem, quote mark, divider, the word "freedom" and the chevron fill follow the theme (`BRAND_LIGHT`). Everything else is fixed (`WELCOME` in `src/theme/fixed.ts`), the same in Day and Dark.
+- **Start:**
+  - swipe up anywhere: a drag of at least 60 pt, or a fast flick;
+  - or tap the bottom area (screen reader: "Start setting up Thuttu Flow").
+  - A double swipe or tap moves on only once.
+- **Start gate (`app/index.tsx`):** Welcome shows while `onboarded = false`, and never again once it is true (`src/navigation/entry.ts`).
+- **Small phones (height under 700 dp):** a smaller quote (24/30) and less padding, so everything fits on a 360×640 screen.
+- **Bars:** dark status-bar icons over the photo, light navigation-bar icons over the dark fade.
+- **Tests:** `__tests__/welcome.test.tsx`, 9 tests. They cover:
+  - the start rule
+  - swipe thresholds
+  - `withAlpha`
+  - the copy
+  - "freedom" in the theme colour
+  - a single navigation on a double tap
+- **Checks:** typecheck ✅, lint ✅, tests ✅ (10 suites, 147 tests), Android bundle export ✅.
+
+### Not done yet / differences from the design
+- **No background blur behind the glass card.** The design uses `backdrop-filter: blur(18px)`; React Native needs `expo-blur` for that, which is a new package. The card uses the design's 80% white without blur. Ask to add `expo-blur` if the difference shows.
+- **Phone bars:** the design's fake status bar ("9:41") and home indicator are not drawn; the phone's real bars are used.
+- **Where the swipe goes:** it opens a temporary page (`app/start.tsx`). Screen 1 will point it at onboarding 1A, and Screen 1 sets `onboarded = true` at the end.
+
+### New UI, needs review
+- **`app/start.tsx`:** the temporary page after Welcome. It replaces the Phase 0 placeholder and has dev-only buttons "Open component gallery" and "Show Welcome again".
+
+### How to see it on the phone
+1. Run `npm start` (or press `r` if it's already running). Scan the QR code in Expo Go.
+2. Welcome opens first. Check the photo, the quote card, and the chevron bobbing.
+3. Swipe up from anywhere. The temporary page opens. Tap **Show Welcome again** to repeat.
+4. Tap the bottom area (chevron / "Swipe up to start") instead. It also moves on.
+5. Gallery → switch to Heritage, then **Show Welcome again**. The emblem, quote mark, divider, "freedom" and the chevron change to the Heritage teal.
+
 ## Phase 10 hardening checklist (owner approved the goals, 2026-12-10)
 Goals: make copying slow and painful, and keep nothing valuable inside the app.
 Nothing here is built yet. Items marked (dep) need dependency approval at Phase 10.
@@ -165,7 +205,7 @@ Nothing here is built yet. Items marked (dep) need dependency approval at Phase 
 - Anything that harms the user's device: code bombs or deliberate slowdowns.
 
 ## New UI waiting for review
-- **Phase 0 placeholder start screen**: hero pattern + "Foundation ready". Temporary; Screen W replaces it.
+- **Temporary start page** (`app/start.tsx`, was the Phase 0 placeholder): shown after Welcome until Screen 1 exists.
 - **Database error screen** (boot): shown if the encrypted DB can't open (key missing, no SQLCipher, migration failed), with "Try again". No design frame exists; built in the same style. Needs review.
 - **Component gallery**: dev builds only, never in release.
 

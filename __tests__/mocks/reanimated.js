@@ -33,6 +33,8 @@ module.exports = {
   withDelay: (_d, v) => v,
   cancelAnimation: () => {},
   runOnJS: (fn) => fn,
+  // Used by gesture-handler v3 hooks to check config values.
+  isSharedValue: (v) => !!v && typeof v === 'object' && 'value' in v,
   Easing: { linear: id, ease: id, out: id, in: id, inOut: id, bezier: () => id },
   FadeIn: animationBuilder(),
   FadeOut: animationBuilder(),

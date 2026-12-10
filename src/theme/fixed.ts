@@ -51,6 +51,32 @@ export const HERITAGE_PAT = {
   shadeLock: '#2A0D07',
 };
 
+/**
+ * Screen W colours. The layout sits on a fixed photo, so these never change with Day/Dark.
+ * Only the brand accents (emblem, quote mark, divider, "freedom") come from BRAND_LIGHT.
+ */
+export const WELCOME = {
+  photoFallback: '#9FCB5A',
+  ink: '#0F172A',
+  sub: '#475569',
+  white: '#FFFFFF',
+  glassBg: 'rgba(255,255,255,.8)',
+  glassBorder: 'rgba(255,255,255,.65)',
+  glassShadow: '0 8px 24px rgba(15,23,42,.12)',
+  /** Bottom fade: rgba(9,13,22, 0 → .55 at 40% → .85). */
+  fade: { color: '#090D16', stops: [0, 0.55, 0.85] as const, mid: 0.4 },
+  onFade: 'rgba(255,255,255,.9)',
+  onFadeMuted: 'rgba(255,255,255,.8)',
+  lockIcon: 'rgba(255,255,255,.85)',
+  chevronBorder: 'rgba(255,255,255,.5)',
+};
+
+/** `#RRGGBB` + alpha (0–1) → `rgba(...)`. Used for the design's `${b}55` chevron fill. */
+export function withAlpha(hex: string, alpha: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
 /** Shadow helper: tokens use 'none' in dark mode. */
 export function shadowStyle(shadow: string): { boxShadow?: string } {
   return shadow === 'none' ? {} : { boxShadow: shadow };
