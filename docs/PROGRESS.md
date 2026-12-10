@@ -1,0 +1,185 @@
+# Thuttu Flow — progress
+
+Status values:
+- ⬜ not started
+- 🔨 in progress
+- 👀 waiting for owner review
+- ✅ approved
+
+Only the next ⬜ step may start, and only after the step before it is ✅.
+
+| Step | Status | Notes |
+|---|---|---|
+| Phase 0 — Foundation (project, tokens, components, DB) | 👀 Waiting for owner review | Built 2026-12-09; switched to Expo Go 2026-12-10. Code checks green; waiting for the phone check in Expo Go |
+| Screen W — Welcome | ⬜ | |
+| Screen 1 — Onboarding 1A–1D | ⬜ | |
+| Screen 0 — App lock + Forgot PIN | ⬜ | Frames 0A–0H |
+| Screen 2 — Home | ⬜ | Frames 2A–2D, fixture data first |
+| Screen 4 — Add entry sheet | ⬜ | |
+| Screen 3 — Ledger + detail sheet | ⬜ | |
+| Screen 2 — Home on real data | ⬜ | Replace fixtures with DB queries |
+| Screen 6 — Accounts, cards, limits | ⬜ | Frames 6A–6E |
+| Screen 5 — Borrowed | ⬜ | |
+| Screen 7 — Profile, career, settings | ⬜ | |
+| Screen 8 — Reports and backup | ⬜ | |
+| Phase 9a — SMS parser + "Paste sample SMS" test box | ⬜ | Works in Expo Go; fake sample messages only |
+| Phase 9b — Native SMS reader | ⬜ | APK only; can't run in Expo Go |
+| Phase 10 — Polish, hardening and release APK | ⬜ | SQLCipher on, no INTERNET, hardening checklist below, APK built on Linux (GitHub Actions or EAS; decide then) |
+
+---
+
+## How we develop (since 2026-12-10)
+- **Expo Go first.** The app runs in Expo Go on the Galaxy S24, loading code from this PC over Wi-Fi.
+  - No Android Studio, no local native builds, no Windows admin settings.
+- **Expo Go mode uses a plain test database** (`thuttuflow-dev.db`, not encrypted). Only fake test data goes in it.
+  - The mode is chosen in `src/db/dbMode.ts`.
+  - The real app (APK) always uses the encrypted `thuttuflow.db`. If SQLCipher is missing it stops with an error; it never falls back to plain.
+- **SQLCipher is off in `app.json`** (`useSQLCipher: false`) until Phase 10. The encrypted-open code is kept and unit-tested.
+- **No native-only packages until Phase 9b/10:** no SMS reader, no SQLCipher build.
+- **The real APK is built at the end on Linux** (GitHub Actions or EAS), never on this PC.
+- **Source code:** private GitHub repo `balajikumar07/thuttuflow`.
+
+---
+
+## Phase 0 — Foundation
+
+### Done
+- **Project:** Expo SDK 58 (React Native 0.88, New Architecture), development build, TypeScript `strict` + `noUncheckedIndexedAccess`, ESLint, Prettier, Jest.
+  - Android id `com.balajikumar07.thuttuflow`, version 1.0.0, minimum Android 8.0 (API 26).
+  - Android cloud auto-backup is off (`allowBackup=false`): nothing leaves the phone.
+- **No network:**
+  - `plugins/withReleaseNoInternet.js` removes the INTERNET permission from the release APK. Only debug builds keep it, to load code from the PC.
+  - ESLint blocks `fetch`, `XMLHttpRequest`, `WebSocket` and `axios` in app code.
+- **Theme:** the 4 token sets copied exactly from `TK`, plus the chart palettes (`CH`, `CHD`), `BRAND_LIGHT`, the type scale, spacing and radius.
+  - `ThemeProvider` and `useTheme()`, with Day / Dark / System.
+  - The theme and mode are saved in the database and restored at start.
+  - The status bar, navigation bar and window colour follow the theme.
+  - ESLint blocks hex or rgba colours in `app/` and `src/components/`. Fixed design art (patterns, toast, card art) lives in `src/theme/fixed.ts`.
+- **Font:** Inter 400/500/600/700, bundled in the app, with tabular numbers for amounts.
+- **Components (`src/components/`):**
+  - Building blocks: Money, AppText, Icon (Lucide at 1.75 px stroke), Card, Button (primary / secondary / ghost / dashed), Chip, Segmented, Toggle, Tile, Badge, Input (label, icon, prefix, counter, help, error).
+  - Keypads and overlays: Keypad (PIN) + PinDots (±8 px shake twice), AmountKeypad, Sheet (bottom sheet), Toast, TabBar with centre +, AppStatusBar.
+  - Charts and patterns: ProgressBar, Donut, Pattern (Ocean / Heritage × hero / card / lock).
+- **Database:**
+  - Drizzle schema for all 11 tables in brief §4. Migration `0000_init` has these checks:
+    - `last4` is exactly 4 digits (null only for cash).
+    - Amounts are > 0, and days are 1–31.
+    - Kinds are limited to the allowed values.
+    - `dedupe_key` is unique.
+  - Migration `0001_roles_append_only` adds SQLite triggers:
+    - Roles can never be deleted.
+    - Archived roles can never change.
+    - The current role can only be closed.
+  - Encrypted open (`src/db/client.ts`):
+    - SQLCipher is on, keyed with 32 random bytes stored in SecureStore (Android Keystore). The key is not linked to the PIN.
+    - If the database file exists but the key is missing, the app stops with an error instead of creating a new database over the old one.
+  - First-start seed (idempotent):
+    - 11 expense categories, 6 extra-money sources, 5 system categories.
+    - The "Cash in hand" account.
+    - Owner default settings.
+- **Domain helpers (unit-tested):**
+  - `formatINR`, `parseAmountInput`, `applyAmountKey`, `formatAmountDraft`.
+  - IST month ranges.
+  - `cardCycle`: statement days 29–31 handled, due date in the month after the statement.
+- **Screens and routes:**
+  - Placeholder start screen (`app/index.tsx`).
+  - Dev-only component gallery (`app/dev/gallery.tsx`) with:
+    - theme / mode / mask switches
+    - an "All four looks" grid
+    - every component
+    - a live "Database check" that reads the file header to prove it is encrypted
+- **Checks run:**
+  - `npm run typecheck` ✅, `npm run lint` ✅.
+  - `npm test` ✅: 8 suites, 135 tests.
+  - The full Android JS bundle exports offline.
+  - `expo prebuild` output checked:
+    - release manifest removes INTERNET
+    - `expo.sqlite.useSQLCipher=true`
+    - minSdk 26
+    - `allowBackup=false`
+
+### Switched to Expo Go (2026-12-10)
+- Removed:
+  - the `android/` folder
+  - `.expo/`
+  - the `C:\tf` copy
+  - `expo-dev-client`
+  - the `npm run android` script
+- `npm start` now runs `expo start --go`. Use `npm run start:tunnel` if Wi-Fi blocks the phone.
+- Database opening is split into two modes (`src/db/dbMode.ts`), with a unit test (`__tests__/db.mode.test.ts`).
+- The gallery's Database check shows "DEV · not encrypted" in Expo Go.
+- Checks: typecheck ✅, lint ✅, tests ✅ (9 suites, 138 tests).
+
+### Not done yet
+- **Phone check in Expo Go** (steps at the bottom).
+- **Encrypted-on-device proof** ("plain sqlite3 can't read the file"): moved to Phase 10, because Expo Go can't run SQLCipher.
+
+### Decisions made in Phase 0 (beyond the brief)
+- **Extra packages:**
+  - Approved in the plan: `expo-crypto`, `react-native-worklets`, `@expo-google-fonts/inter`, `@date-fns/tz` (replaces `date-fns-tz`), `expo-build-properties`, `babel-plugin-inline-import`.
+  - Needed by others: `react-dom` 19.3.0 (peer of expo-router, web only), `babel-preset-expo` (needed by our Babel config), `expo-asset` (imported by expo-sqlite; without it the app would not bundle).
+  - Types only: `@types/node` (tests).
+- `categories.kind` has a third value, `system` (owner approved). `categories.system_code` gives system categories a stable code (`salary`, `transfer`, `card_bill`, `debt_repayment`, `uncategorized`, `refund`) for later rules.
+- A new setting, `block_screenshots` (default on, per DECISIONS), will drive screenshot and recents blocking in Screen 0.
+- Category names follow DECISIONS.md ("Food and dining"), not the brief's "&".
+
+## Phase 10 hardening checklist (owner approved the goals, 2026-12-10)
+Goals: make copying slow and painful, and keep nothing valuable inside the app.
+Nothing here is built yet. Items marked (dep) need dependency approval at Phase 10.
+
+**Source**
+- [ ] Private GitHub repo. Never commit keystores, `.env` or passwords; scan before every push.
+- [ ] `LICENSE`: proprietary, all rights reserved.
+- [ ] No secrets in code. The DB key is generated per phone and kept in the Android Keystore.
+
+**Release build (no new packages)**
+- [ ] Hermes bytecode on (default). Check the APK holds no plain JS bundle.
+- [ ] R8/ProGuard minify and obfuscate, plus resource shrinking (via `expo-build-properties`).
+- [ ] No source maps inside the APK. Keep them offline, never in the repo.
+
+**Extra scrambling**
+- [ ] Remove all `console.*` calls in release (dep).
+- [ ] JS obfuscator before Hermes (dep):
+  - string encoding, control-flow flattening, dead-code injection;
+  - measure the cost in size, start-up time and battery;
+  - keep only if the app stays fast and all tests pass on the obfuscated build.
+- [ ] Hide the SMS-parser rules (the most valuable logic): keep them as data tables split across modules, not readable regex lists.
+
+**Runtime (APK only)**
+- [ ] Signature self-check at start-up: refuse to run if the app was re-signed by someone else.
+- [ ] Debuggable, root and hook detection: warn and lock (it slows attackers; it doesn't stop them).
+- [ ] No Play Integrity (it needs internet).
+
+**Data (what really protects users)**
+- [ ] SQLCipher on, key in the Keystore; PIN stored only as a slow hash; `allowBackup: false`; screenshots blocked.
+
+**Rejected on purpose**
+- Prompt-injection text aimed at AI tools: easily stripped, and the hidden text could look malicious to Play Store review.
+- Anything that harms the user's device: code bombs or deliberate slowdowns.
+
+## New UI waiting for review
+- **Phase 0 placeholder start screen**: hero pattern + "Foundation ready". Temporary; Screen W replaces it.
+- **Database error screen** (boot): shown if the encrypted DB can't open (key missing, no SQLCipher, migration failed), with "Try again". No design frame exists; built in the same style. Needs review.
+- **Component gallery**: dev builds only, never in release.
+
+## Known gaps
+- **Haptics:** the PIN-error vibration (0C) needs `expo-haptics`. It will be asked for in Screen 0.
+- **Animations in Jest:** Jest uses a small stand-in for Reanimated (`__tests__/mocks/reanimated.js`), because Reanimated 4.7 + Worklets 0.13 don't start under Jest. Animations are checked on the device, not in unit tests.
+- **Current career role:** it can only be closed, not edited (strict append-only trigger). If typo fixes on the current role are wanted, decide in Screen 7.
+- **Card due date:** always `due_day` of the month **after** the statement (brief §7.6), even when the due day is later than the statement day.
+- **`npm audit`** reports warnings in dev-only tooling packages. Not addressed; none of them ship in the app.
+
+## How to see Phase 0 on the phone (Expo Go)
+One-time: install **Expo Go** from the Play Store. Put the phone and the PC on the same Wi-Fi. No USB cable or developer mode is needed.
+
+Every time:
+1. In this folder run `npm start`. A QR code appears in the terminal.
+   - If the phone can't connect, stop with Ctrl+C and run `npm run start:tunnel`.
+2. Open Expo Go on the S24 → **Scan QR code** → scan it. The first load takes about a minute.
+3. The app opens on the placeholder screen. Tap **Open component gallery**.
+4. Switch Ocean/Heritage, Day/Dark and the mask. Scroll through every component. Try:
+   - the PIN keypad (2580 is accepted; any other PIN shakes)
+   - the amount keypad
+   - Open sheet and Show toast
+5. In **Database check**, tap **Run check**. You should see "DEV · not encrypted (Expo Go test database…)" and "22 categories · 1 cash account".
+6. To stop: Ctrl+C in the terminal, then close Expo Go.

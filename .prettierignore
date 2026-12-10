@@ -1,0 +1,7 @@
+design/
+docs/
+node_modules/
+src/db/migrations/
+android/
+ios/
+package-lock.json
