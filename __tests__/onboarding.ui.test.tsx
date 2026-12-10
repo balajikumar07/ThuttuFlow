@@ -55,6 +55,37 @@ describe('PIN setup sheet', () => {
   });
 });
 
+describe('Sheet (React Native Modal)', () => {
+  it('shows its content when open and closes from the scrim', async () => {
+    const onClose = jest.fn();
+    const { Sheet } = jest.requireActual<typeof import('@/components/Sheet')>('@/components/Sheet');
+    const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+    await render(
+      wrap(
+        <Sheet open onClose={onClose}>
+          <Text>inside</Text>
+        </Sheet>,
+      ),
+    );
+    expect(screen.getByText('inside')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('sheet-scrim'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('renders nothing while closed', async () => {
+    const { Sheet } = jest.requireActual<typeof import('@/components/Sheet')>('@/components/Sheet');
+    const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+    await render(
+      wrap(
+        <Sheet open={false} onClose={jest.fn()}>
+          <Text>hidden</Text>
+        </Sheet>,
+      ),
+    );
+    expect(screen.queryByText('hidden')).toBeNull();
+  });
+});
+
 describe('onboarding frame', () => {
   it('shows "n of 4" and back only after the first page', async () => {
     const onBack = jest.fn();

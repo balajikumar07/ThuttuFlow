@@ -1,4 +1,3 @@
-import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { count, eq } from 'drizzle-orm';
 import { Redirect } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -66,7 +65,7 @@ export default function GalleryRoute() {
   if (!__DEV__) return <Redirect href="/" />;
   return (
     <ThemeProvider override={{ name: theme, scheme, masked }}>
-      <BottomSheetModalProvider>
+      <>
         <ToastProvider>
           <Gallery
             theme={theme}
@@ -77,7 +76,7 @@ export default function GalleryRoute() {
             setMasked={setMasked}
           />
         </ToastProvider>
-      </BottomSheetModalProvider>
+      </>
     </ThemeProvider>
   );
 }

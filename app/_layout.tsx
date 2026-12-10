@@ -5,7 +5,6 @@ import {
   Inter_700Bold,
   useFonts,
 } from '@expo-google-fonts/inter';
-import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -28,7 +27,7 @@ function Root() {
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: t.c.canvas }} />;
   return (
     <DbProvider>
-      <BottomSheetModalProvider>
+      <>
         <ToastProvider>
           <Stack
             screenOptions={{
@@ -38,7 +37,7 @@ function Root() {
             }}
           />
         </ToastProvider>
-      </BottomSheetModalProvider>
+      </>
     </DbProvider>
   );
 }
