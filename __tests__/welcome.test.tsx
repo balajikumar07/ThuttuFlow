@@ -23,8 +23,8 @@ describe('entry route', () => {
     expect(entryRoute({ onboarded: false, onboarding_step: 4 })).toBe('/onboarding/tracking');
   });
   it('never shows Welcome or onboarding again once finished', () => {
-    expect(entryRoute({ onboarded: true, onboarding_step: 1 })).toBe('/start');
-    expect(entryRoute({ onboarded: true, onboarding_step: 3 })).toBe('/start');
+    expect(entryRoute({ onboarded: true, onboarding_step: 1 })).toBe('/home');
+    expect(entryRoute({ onboarded: true, onboarding_step: 3 })).toBe('/home');
   });
 });
 

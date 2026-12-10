@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { CARD_ART_INK, CARD_ART_SHADOW, EMV, FONT, RADIUS, useTheme } from '@/theme';
@@ -12,17 +13,20 @@ export interface CardArtProps {
   /** 0–4 digits typed so far. A cursor shows while fewer than 4. */
   last4: string;
   height?: number;
+  /** Home: limit and due line under the digits. */
+  footer?: ReactNode;
+  style?: ViewStyle;
   testID?: string;
 }
 
 /** `.cc` credit-card art: theme card pattern, nickname, NFC, EMV chip, "•••• 1234". */
-export function CardArt({ nickname, last4, height = 150, testID }: CardArtProps) {
+export function CardArt({ nickname, last4, height = 150, footer, style, testID }: CardArtProps) {
   const t = useTheme();
   const ink = CARD_ART_INK[t.name];
   return (
     <View
       testID={testID}
-      style={[styles.card, { height, boxShadow: CARD_ART_SHADOW }]}
+      style={[styles.card, { height, boxShadow: CARD_ART_SHADOW }, style]}
       accessible
       accessibilityLabel={`${nickname || ' '} •••• ${last4}`}
     >
@@ -39,8 +43,14 @@ export function CardArt({ nickname, last4, height = 150, testID }: CardArtProps)
         {last4}
         {last4.length < 4 ? <Text style={styles.cursor}>_</Text> : null}
       </Text>
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
   );
+}
+
+/** Ink colour for text drawn on the card art. */
+export function useCardInk(): string {
+  return CARD_ART_INK[useTheme().name];
 }
 
 function Chip() {
@@ -86,4 +96,5 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   cursor: { opacity: 0.4 },
+  footer: { marginTop: 'auto' },
 });

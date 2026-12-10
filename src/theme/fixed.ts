@@ -98,3 +98,19 @@ export function shadowStyle(shadow: string): { boxShadow?: string } {
 export function navShadow(opacity: number): string {
   return `0 -12px 30px rgba(0,0,0,${opacity})`;
 }
+
+/** Home hero (on the pattern): Income / Spent figures and their glass boxes. */
+export const HERO = {
+  inc: '#8BEBC4',
+  exp: '#FFC4BA',
+  glass: 'rgba(0,0,0,.26)',
+  pill: 'rgba(0,0,0,.25)',
+  shadow: '0 14px 28px rgba(0,0,0,.14)',
+  badgeInk: '#FFFFFF',
+};
+
+/** Home "My cards": bank card gradient and ink per theme (mode-independent like card art). */
+export const BANK_CARD: Record<ThemeName, { from: string; to: string; ink: string }> = {
+  ocean: { from: '#186663', to: '#0B4A50', ink: '#EAF1F0' },
+  heritage: { from: '#E9962E', to: '#C9711B', ink: '#2A120C' },
+};

@@ -21,6 +21,7 @@ import { finishOnboarding } from '@/db/queries/onboarding';
 import { getSettings, setSetting } from '@/db/queries/settings';
 import { formatDateTimeIST } from '@/domain/dates';
 import { backFromStep, useOnboardingStep } from '@/navigation/onboardingNav';
+import { useLockStore } from '@/state/lockStore';
 import { useTheme } from '@/theme';
 
 const T = copy.onboarding.tracking;
@@ -62,7 +63,9 @@ export default function Tracking() {
   const finish = (smsEnabled: boolean, message: string) => {
     finishOnboarding(db, { smsEnabled });
     if (router.canDismiss()) router.dismissAll();
-    router.replace('/start');
+    // The PIN was just set in 1B: open the app without asking for it again.
+    useLockStore.getState().unlock();
+    router.replace('/home');
     toast.show(message);
   };
 

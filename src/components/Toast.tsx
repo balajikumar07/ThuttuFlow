@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -37,6 +38,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     timer.current = setTimeout(() => setMsg(null), DURATION);
   }, []);
   const api = useMemo(() => ({ show }), [show]);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   return (
     <ToastContext.Provider value={api}>

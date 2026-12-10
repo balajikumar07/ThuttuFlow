@@ -24,6 +24,10 @@ export interface Settings {
   onboarding_step: number;
   /** 1C drafts (nicknames, last 4 digits, limits) as JSON, so they survive a restart. */
   onboarding_draft: string;
+  /** App-lock PIN attempts (brief §5a). Survive a restart. */
+  lock_fails: number;
+  lock_level: number;
+  lock_until: number | null;
 }
 
 export type SettingKey = keyof Settings;
@@ -43,6 +47,9 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   onboarding_step: 1,
   onboarding_draft: '',
+  lock_fails: 0,
+  lock_level: 0,
+  lock_until: null,
 };
 
 export const ONBOARDING_STEPS = 4;
@@ -72,6 +79,10 @@ export function decodeSetting<K extends SettingKey>(key: K, raw: string | undefi
   if (key === 'onboarding_step') {
     const n = Number(raw);
     return (Number.isInteger(n) && n >= 1 && n <= ONBOARDING_STEPS ? n : def) as Settings[K];
+  }
+  if (key === 'lock_fails' || key === 'lock_level') {
+    const n = Number(raw);
+    return (Number.isInteger(n) && n >= 0 && n < 100 ? n : def) as Settings[K];
   }
   // nullable timestamps
   if (raw === '') return null as Settings[K];

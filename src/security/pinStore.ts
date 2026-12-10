@@ -26,3 +26,7 @@ export async function checkPin(pin: string): Promise<boolean> {
   const rec = parsePinRecord(await SecureStore.getItemAsync(PIN_ITEM, OPTS));
   return rec ? verifyPin(pin, rec) : false;
 }
+
+export async function deletePin(): Promise<void> {
+  await SecureStore.deleteItemAsync(PIN_ITEM, OPTS);
+}

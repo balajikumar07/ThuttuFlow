@@ -11,11 +11,17 @@ import { DbOpenError, openDb, type OpenedDb } from './client';
 import { getSettings, setSetting } from './queries/settings';
 
 const DbContext = createContext<OpenedDb | null>(null);
+const RestartContext = createContext<() => void>(() => {});
 
 export function useDb(): OpenedDb {
   const v = useContext(DbContext);
   if (!v) throw new Error('useDb() must be used inside <DbProvider>');
   return v;
+}
+
+/** Re-opens the database from scratch (after "Erase all data"). */
+export function useDbRestart(): () => void {
+  return useContext(RestartContext);
 }
 
 type State =
@@ -68,7 +74,11 @@ export function DbProvider({ children }: { children: ReactNode }) {
   }, [db]);
 
   if (state.status === 'ready') {
-    return <DbContext.Provider value={state.opened}>{children}</DbContext.Provider>;
+    return (
+      <RestartContext.Provider value={retry}>
+        <DbContext.Provider value={state.opened}>{children}</DbContext.Provider>
+      </RestartContext.Provider>
+    );
   }
   return <BootScreen state={state} onRetry={retry} />;
 }

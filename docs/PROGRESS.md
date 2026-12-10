@@ -13,11 +13,11 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 | Phase 0 — Foundation (project, tokens, components, DB) | ✅ Approved | Built 2026-12-09; switched to Expo Go and checked on the owner's S24 2026-12-10 |
 | Screen W — Welcome | ✅ Approved | Built and checked on the S24 2026-12-10 |
 | Screen 1 — Onboarding 1A–1D | 👀 Waiting for owner review | Built 2026-12-10 |
-| Screen 0 — App lock + Forgot PIN | ⬜ | Frames 0A–0H |
-| Screen 2 — Home | ⬜ | Frames 2A–2D, fixture data first |
-| Screen 4 — Add entry sheet | ⬜ | |
-| Screen 3 — Ledger + detail sheet | ⬜ | |
-| Screen 2 — Home on real data | ⬜ | Replace fixtures with DB queries |
+| Screen 0 — App lock + Forgot PIN | 👀 Waiting for owner review | Built 2026-12-10 (with the next 4 steps, as the owner asked) |
+| Screen 2 — Home | 👀 Waiting for owner review | Built on real data directly, 2026-12-10 |
+| Screen 4 — Add entry sheet | 👀 Waiting for owner review | Built 2026-12-10 |
+| Screen 3 — Ledger + detail sheet | 👀 Waiting for owner review | Built 2026-12-10 |
+| Screen 2 — Home on real data | 👀 Waiting for owner review | Done together with Screen 2 |
 | Screen 6 — Accounts, cards, limits | ⬜ | Frames 6A–6E |
 | Screen 5 — Borrowed | ⬜ | |
 | Screen 7 — Profile, career, settings | ⬜ | |
@@ -248,6 +248,95 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
    - Tap **Allow and start tracking**. In Expo Go it falls back to manual with a message.
    - The temporary page shows how many accounts were saved.
 
+## Screens 0, 2, 4, 3 and Home on real data (built together, 2026-12-10)
+The owner asked for these 5 steps in one go. Home went straight to the database, so the "fixture data first" step was skipped.
+
+### Done
+- **Navigation:**
+  - The app now lives in `app/(tabs)/`: Home, Ledger, Borrowed, Accounts, plus the centre + button (custom `TabBar`).
+  - After onboarding (and on every later start) the app opens Home. `app/start.tsx` is now a dev-only tools page.
+- **Screen 0 · App lock** (`src/components/lock/`), shown over the tabs:
+  - **0A:** shown when biometrics are on; the fingerprint prompt opens by itself.
+  - **0B/0C:** 4-digit PIN checked against the slow hash. A wrong PIN shakes the dots, vibrates (React Native `Vibration`, no new package), then clears.
+  - **0D:** 5 wrong PINs pause 30 s, then 1 m, 5 m, 15 m. The count and pause are saved in settings, so closing the app does not skip the wait. Nothing is ever deleted.
+  - **0E–0G Forgot PIN:** Android's own fingerprint / screen-lock check → choose a new PIN (weak and mismatched PINs blocked) → "PIN updated". Entries are untouched.
+  - **0H:** the phone has no screen lock → Restore (arrives with Screen 8) · Try my PIN again · Erase all data (confirm first; deletes the database file, its key and the PIN, then starts at Welcome).
+  - **Auto-lock:** Immediately / 1 min / 5 min (setting `auto_lock`). The fingerprint or phone-lock prompt itself never triggers a lock. Open sheets are hidden while locked.
+- **Screen 2 · Home** (`app/(tabs)/home.tsx`), all from the database:
+  - Greeting by IST time, eye (mask), Day/Dark flip, bell with the needs-review count (opens the Ledger filtered).
+  - Hero: net = income − spent for the chosen month (month sheet, last 12 months). Income shows "incl. ₹X extra"; Spent is bank + cards + cash.
+  - Quick actions: Extra money, Cash spend, Borrowed (open the Add sheet on that tab), Export (toast until Screen 8).
+  - Borrowed due: unpaid total plus the part due this month.
+  - Review banner, or "Tracking started…" when the month is empty.
+  - My cards: credit cards with this cycle's unbilled spend of the limit and the due date; bank cards with this month's In / Out; Add card.
+  - Insight vs last month (only when last month had spending and something changed by ≥ 5%).
+  - Spending by category: All / Bank / Credit card, donut, rows with % (tap → Ledger filtered).
+  - Recent 5 transactions; empty state with "Add your first manual entry".
+- **Screen 4 · Add entry** (`src/components/add/AddEntrySheet.tsx`), one sheet with 4 tabs:
+  - **Expense:** date (today and the 6 days before), Paid via (any account), the 7 most-used categories + More, note.
+  - **Extra money:** sources (+ Add source, e.g. Appa), Received into (cash or bank, never a card). If a bank credit SMS with the same amount exists within a day, "Match an existing bank credit SMS" links to it instead of counting the money twice.
+  - **Transfer:** Self-transfer / Card bill payment, From / To with swap. Always a transfer, never spending. A card bill must go to a credit card.
+  - **Borrowed:** lender, repay by this month / next month / a day you pick. Saved in `borrowings`, never income or spending.
+  - Errors under the amount, then a toast such as "Expense saved · −₹349.50 · Food and dining".
+- **Screen 3 · Ledger** (`app/(tabs)/ledger.tsx`):
+  - Oldest first (Date ↑ / ↓), grouped by IST day with the daily net.
+  - Search: merchant, note, account, category or amount ("349.5", "₹349.50").
+  - Chips: month, type (Debit / Credit / Self-transfer / Card bill), account, UPI app, category, Needs review, Clear all. Count / In / Out strip (transfers left out).
+  - Empty and "no match" states.
+  - **3B detail sheet:** amount, badges, date, source account, reference, capture method. You can edit merchant, category, payment mode, UPI app and note; turn on "Always assign X to Y" (merchant rule); set the classification (Normal / Self-transfer / Card bill). Delete asks first and is a soft delete.
+- **Rules and tests:**
+  - New domain files: `lockout.ts`, `home.ts`, `insights.ts`, `ledger.ts`, `addEntry.ts`, plus new date helpers.
+  - Queries: `src/db/queries/ledger.ts`.
+  - Tests:
+    - `__tests__/screens.rules.test.ts` (25)
+    - `__tests__/ledger.db.test.ts` (6, on a real migrated database)
+    - `__tests__/screens.ui.test.tsx` (11: lock, lockout, Forgot PIN, 0H, Add sheet, Home, mask, Ledger, 3B)
+- **Fixes found by the new tests:**
+  - `InfoBox` now wraps plain text. Without that, 0H would have crashed.
+  - The toast and PIN timers are cleared when the screen closes.
+- **Checks:** typecheck ✅, lint ✅, tests ✅ (16 suites, 223 tests), Android bundle export ✅.
+
+### Not done yet / differences from the design
+- **Borrowed and Accounts tabs** are placeholders until Screens 5 and 6. Manage, Add card and the Borrowed due card open them.
+- **Profile:** there is no name yet (Screen 7), so Home says "Welcome back" and the avatar shows a person icon instead of "BK".
+- **Backup nudge** on Home waits for Screen 8 (backups).
+- **Export** buttons show "arrives with Reports" until Screen 8.
+- **Block screenshots / hide in recents** (setting on by default) needs `expo-screen-capture`, a new package. It will be asked for before Phase 10.
+- **New fingerprint added on the phone:** the brief wants biometrics turned off until the next PIN entry. Detecting that needs native code (Phase 10).
+- **Ledger:**
+  - uses React Native's `SectionList`, not FlashList (no new package). Fine for a month of rows; revisit if it feels slow.
+  - The design's "All modes" chip is left out (payment modes come from SMS in Phase 9).
+  - The 3B "Link as borrowed repayment / extra money" row is left out; it comes with Screen 5.
+- **Add sheet:** dates go back 7 days only (no calendar package). The time is the current time of day.
+- **Delete:** asks to confirm instead of showing an Undo toast (the toast has no buttons).
+- **Card due date** shows only when the card has a due day. 1C doesn't ask for it; Accounts (Screen 6) will.
+
+### New UI, needs review
+- **Option sheets** (month, filters, Paid via, From/To, all categories): a radio list in a sheet.
+- **"New source" sheet** in Extra money.
+- **"Erase everything?" confirm** (0H) and the **delete confirm** in 3B.
+- **"Checking…"** under the PIN dots while the hash runs, and **"Not verified. Try again."** in 0E.
+- **Placeholder Borrowed and Accounts tabs.**
+- **The auto-lock line** in 0A follows the setting ("Locks as soon as you leave the app" for Immediately).
+
+### How to see it on the phone
+1. `npm start` (or press `r`), then scan the QR code in Expo Go.
+   - If setup is already done you land on the **lock screen**. Enter your PIN.
+   - To start over, long-press the Home avatar → **Reset setup and start again (dev)**.
+2. **Lock:**
+   - Switch to another app and come back: it locks (auto-lock is Immediately).
+   - Try a wrong PIN: shake + vibration. 5 wrong PINs: the 30 s pause. Close Expo Go and reopen: the pause is still there.
+   - **Forgot PIN?** → Verify (your phone's fingerprint or PIN) → new PIN twice → **Open Thuttu**.
+3. **Add entries:** tap **+**. Add a cash expense, an Extra money entry, a card bill (if you added a card) and a Borrowed entry. Each one shows a toast.
+4. **Home:**
+   - Income, Spent and Net update.
+   - The card shows the unbilled spend; Borrowed due shows the borrowed amount.
+   - Tap the eye: every amount turns into ₹ •••••.
+   - Tap the month pill to switch months.
+5. **Ledger:**
+   - Search "tea" or an amount; try the Type chip and Date ↑/↓.
+   - Tap a row: edit the note or category, or set Self-transfer, then **Save changes**. Home totals follow.
+
 ## Phase 10 hardening checklist (owner approved the goals, 2026-12-10)
 Goals: make copying slow and painful, and keep nothing valuable inside the app.
 Nothing here is built yet. Items marked (dep) need dependency approval at Phase 10.
@@ -283,12 +372,12 @@ Nothing here is built yet. Items marked (dep) need dependency approval at Phase 
 - Anything that harms the user's device: code bombs or deliberate slowdowns.
 
 ## New UI waiting for review
-- **Temporary start page** (`app/start.tsx`, was the Phase 0 placeholder): shown after onboarding until Screens 0 and 2 exist.
+- **Dev tools page** (`app/start.tsx`): dev builds only, opened by a long-press on the Home avatar.
 - **Database error screen** (boot): shown if the encrypted DB can't open (key missing, no SQLCipher, migration failed), with "Try again". No design frame exists; built in the same style. Needs review.
 - **Component gallery**: dev builds only, never in release.
 
 ## Known gaps
-- **Haptics:** the PIN-error vibration (0C) needs `expo-haptics`. It will be asked for in Screen 0.
+- **Haptics:** the PIN-error vibration (0C) uses React Native's built-in `Vibration` (no new package). It is a short buzz, not a fine haptic tick.
 - **Animations in Jest:** Jest uses a small stand-in for Reanimated (`__tests__/mocks/reanimated.js`), because Reanimated 4.7 + Worklets 0.13 don't start under Jest. Animations are checked on the device, not in unit tests.
 - **Current career role:** it can only be closed, not edited (strict append-only trigger). If typo fixes on the current role are wanted, decide in Screen 7.
 - **Card due date:** always `due_day` of the month **after** the statement (brief §7.6), even when the due day is later than the statement day.

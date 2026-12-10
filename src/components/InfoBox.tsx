@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ColorToken } from '@/theme/tokens';
 import { useTheme } from '@/theme';
 
+import { AppText } from './AppText';
 import { Icon } from './Icon';
 import type { IconName } from './iconNames';
 
@@ -15,13 +16,15 @@ export interface InfoBoxProps {
   testID?: string;
 }
 
-/** `infoBox` in the design: soft tinted panel, 20 px icon, radius 14. */
+/** `infoBox` in the design: soft tinted panel, 20 px icon, radius 14. Plain text is wrapped. */
 export function InfoBox({ icon, children, bg = 'brandSoft', fg = 'link', testID }: InfoBoxProps) {
   const t = useTheme();
   return (
     <View testID={testID} style={[styles.box, { backgroundColor: t.c[bg] }]}>
       <Icon name={icon} size={20} color={fg} />
-      <View style={styles.text}>{children}</View>
+      <View style={styles.text}>
+        {typeof children === 'string' ? <AppText>{children}</AppText> : children}
+      </View>
     </View>
   );
 }

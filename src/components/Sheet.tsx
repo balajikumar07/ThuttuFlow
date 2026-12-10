@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useLockStore } from '@/state/lockStore';
 import { RADIUS, SCRIM, SHEET_SHADOW, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
@@ -22,6 +23,12 @@ export interface SheetProps {
   /** Fixed height such as '90%'. Omit to size to content (up to 90% of the screen). */
   snapPoints?: (string | number)[];
   footer?: ReactNode;
+  /** Fixed above the scrolling body (Add entry: tabs and amount). */
+  header?: ReactNode;
+  /** Fixed under the scrolling body, with a top border (Save buttons, keypad). */
+  stickyFooter?: ReactNode;
+  /** Children lay themselves out (own ScrollView). Needs a fixed height (snapPoints). */
+  bare?: boolean;
   testID?: string;
 }
 
@@ -30,10 +37,23 @@ export interface SheetProps {
  * Built on React Native's own Modal so it works everywhere, including Expo Go.
  * Tapping the scrim or Android Back closes it.
  */
-export function Sheet({ open, onClose, title, children, snapPoints, footer, testID }: SheetProps) {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  snapPoints,
+  footer,
+  header,
+  stickyFooter,
+  bare,
+  testID,
+}: SheetProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  // Never draw a sheet over the app lock.
+  const hidden = useLockStore((s) => s.armed && s.locked);
   const fixed = snapPoints?.[0];
   const fixedHeight =
     typeof fixed === 'number'
@@ -44,7 +64,7 @@ export function Sheet({ open, onClose, title, children, snapPoints, footer, test
 
   return (
     <Modal
-      visible={open}
+      visible={open && !hidden}
       transparent
       animationType="slide"
       statusBarTranslucent
@@ -73,15 +93,36 @@ export function Sheet({ open, onClose, title, children, snapPoints, footer, test
           ]}
         >
           <View style={[styles.handle, { backgroundColor: t.c.strong }]} />
-          <ScrollView
-            contentContainerStyle={[styles.body, { paddingBottom: 16 + insets.bottom }]}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {title ? <AppText variant="title">{title}</AppText> : null}
-            {children}
-            {footer}
-          </ScrollView>
+          {header ? <View style={styles.header}>{header}</View> : null}
+          {bare ? (
+            <View style={[styles.fill, styles.bare, { paddingBottom: insets.bottom }]}>
+              {children}
+            </View>
+          ) : (
+            <ScrollView
+              style={fixedHeight !== undefined ? styles.fill : undefined}
+              contentContainerStyle={[
+                styles.body,
+                { paddingBottom: stickyFooter ? 12 : 16 + insets.bottom },
+              ]}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {title ? <AppText variant="title">{title}</AppText> : null}
+              {children}
+              {footer}
+            </ScrollView>
+          )}
+          {stickyFooter ? (
+            <View
+              style={[
+                styles.sticky,
+                { borderTopColor: t.c.border, paddingBottom: 12 + insets.bottom },
+              ]}
+            >
+              {stickyFooter}
+            </View>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -104,4 +145,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   body: { paddingHorizontal: 16, paddingTop: 4, gap: 16 },
+  header: { paddingHorizontal: 16 },
+  bare: { paddingHorizontal: 16 },
+  sticky: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 10 },
 });

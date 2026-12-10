@@ -61,6 +61,9 @@ import {
   Zap,
   Check,
   CircleCheckBig,
+  Link,
+  Minus,
+  Users,
   type LucideIcon,
 } from 'lucide-react-native';
 
@@ -132,6 +135,9 @@ const MAP: Record<IconName, LucideIcon> = {
   up: ArrowUp,
   down: ArrowDown,
   checkCircle: CircleCheckBig,
+  minus: Minus,
+  link: Link,
+  users: Users,
 };
 
 export interface IconProps {

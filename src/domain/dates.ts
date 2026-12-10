@@ -39,6 +39,76 @@ export function formatDateTimeIST(ts: number): string {
   return `${MONTHS[t.getMonth()]} ${t.getDate()}, ${t.getFullYear()} • ${h}:${mm} ${h24 < 12 ? 'AM' : 'PM'}`;
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS_LONG = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** "8:15 PM" in IST. */
+export function formatTimeIST(ts: number): string {
+  const t = new TZDate(ts, TZ);
+  const h24 = t.getHours();
+  const h = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h}:${String(t.getMinutes()).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Ledger day header: "02 Dec 2026 • Wed". */
+export function formatDayHeader(ts: number): string {
+  const t = new TZDate(ts, TZ);
+  return `${String(t.getDate()).padStart(2, '0')} ${MONTHS[t.getMonth()]} ${t.getFullYear()} • ${WEEKDAYS[t.getDay()]}`;
+}
+
+/** Detail sheet: "Wed, 02 Dec 2026 • 8:15 PM". */
+export function formatLongDateTime(ts: number): string {
+  const t = new TZDate(ts, TZ);
+  return `${WEEKDAYS[t.getDay()]}, ${String(t.getDate()).padStart(2, '0')} ${MONTHS[t.getMonth()]} ${t.getFullYear()} • ${formatTimeIST(ts)}`;
+}
+
+/** "5 Jan" (card due pill). */
+export function formatDayMonth(y: number, m: number, d: number): string {
+  return `${d} ${MONTHS[m - 1]}`;
+}
+
+/** "2026-12" → "Dec 2026". */
+export function monthLabel(key: MonthKey): string {
+  const { y, m } = parseMonthKey(key);
+  return `${MONTHS[m - 1]} ${y}`;
+}
+
+/** "2026-11" → "November". */
+export function monthName(key: MonthKey): string {
+  return MONTHS_LONG[parseMonthKey(key).m - 1] ?? '';
+}
+
+/** Day key "2026-12-02" in IST, for grouping. */
+export function dayKeyOf(ts: number): string {
+  const p = istParts(ts);
+  return `${toMonthKey(p.y, p.m)}-${String(p.d).padStart(2, '0')}`;
+}
+
+/** The last `n` months up to and including the month of `now`, newest first. */
+export function recentMonths(now: number, n = 12): MonthKey[] {
+  const cur = monthKeyOf(now);
+  return Array.from({ length: n }, (_, i) => shiftMonth(cur, -i));
+}
+
+/** "Good morning" before 12:00 IST, "Good afternoon" before 17:00, then "Good evening". */
+export function greetingIST(now: number): 'Good morning' | 'Good afternoon' | 'Good evening' {
+  const h = new TZDate(now, TZ).getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
 /** UTC ms of 00:00 IST on y-m-d. Out-of-range days roll over (d = 32 → next month). */
 export function istStartOfDay(y: number, m: number, d: number): number {
   return new TZDate(y, m - 1, d, TZ).getTime();
@@ -133,4 +203,9 @@ export function cardCycle(statementDay: number, dueDay: number, now: number): Ca
 
 function isDay(n: number): boolean {
   return Number.isInteger(n) && n >= 1 && n <= 31;
+}
+
+/** Current time for event handlers (keeps Date.now out of render code). */
+export function nowMs(): number {
+  return Date.now();
 }

@@ -11,7 +11,12 @@ import { isRunningInExpoGo } from 'expo';
 import { getRandomBytes } from 'expo-crypto';
 import { File } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
-import { defaultDatabaseDirectory, openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import {
+  defaultDatabaseDirectory,
+  deleteDatabaseSync,
+  openDatabaseSync,
+  type SQLiteDatabase,
+} from 'expo-sqlite';
 
 import {
   bytesToHex,
@@ -137,4 +142,14 @@ export async function checkEncryption(sqlite: SQLiteDatabase): Promise<Encryptio
     path: sqlite.databasePath,
     sizeBytes: file.size,
   };
+}
+
+/**
+ * "Erase all data and start fresh" (0H). Closes and deletes the database file and, for the
+ * encrypted database, its key. The next openDb() starts a brand-new empty vault.
+ */
+export async function eraseDatabase(opened: OpenedDb): Promise<void> {
+  opened.sqlite.closeSync();
+  deleteDatabaseSync(opened.mode === 'encrypted' ? DB_NAME : DEV_DB_NAME);
+  if (opened.mode === 'encrypted') await SecureStore.deleteItemAsync(KEY_ITEM, SECURE_OPTS);
 }

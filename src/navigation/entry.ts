@@ -11,7 +11,7 @@ export const ONBOARDING_ROUTES = [
 ] as const;
 export type OnboardingRoute = (typeof ONBOARDING_ROUTES)[number];
 
-export type EntryRoute = '/welcome' | '/start' | OnboardingRoute;
+export type EntryRoute = '/welcome' | '/home' | OnboardingRoute;
 
 /**
  * - Finished onboarding → the app (never Welcome again).
@@ -19,7 +19,7 @@ export type EntryRoute = '/welcome' | '/start' | OnboardingRoute;
  * - Closed mid-way → straight back to the same onboarding page.
  */
 export function entryRoute(s: Pick<Settings, 'onboarded' | 'onboarding_step'>): EntryRoute {
-  if (s.onboarded) return '/start';
+  if (s.onboarded) return '/home';
   if (s.onboarding_step <= 1) return '/welcome';
   return onboardingRoute(s.onboarding_step);
 }
