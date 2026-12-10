@@ -28,6 +28,17 @@ export function istParts(ts: number): YMD {
   return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() };
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Dec 2, 2026 • 10:30 AM" in IST (design 1D activation note). */
+export function formatDateTimeIST(ts: number): string {
+  const t = new TZDate(ts, TZ);
+  const h24 = t.getHours();
+  const h = h24 % 12 === 0 ? 12 : h24 % 12;
+  const mm = String(t.getMinutes()).padStart(2, '0');
+  return `${MONTHS[t.getMonth()]} ${t.getDate()}, ${t.getFullYear()} • ${h}:${mm} ${h24 < 12 ? 'AM' : 'PM'}`;
+}
+
 /** UTC ms of 00:00 IST on y-m-d. Out-of-range days roll over (d = 32 → next month). */
 export function istStartOfDay(y: number, m: number, d: number): number {
   return new TZDate(y, m - 1, d, TZ).getTime();

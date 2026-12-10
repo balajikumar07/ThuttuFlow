@@ -12,12 +12,19 @@ jest.mock('expo-router', () => ({ router: { replace: (...a: unknown[]) => mockRe
 jest.mock('expo-navigation-bar', () => ({ NavigationBar: () => null }));
 
 describe('entry route', () => {
-  it('shows Welcome until onboarding is finished', () => {
+  it('shows Welcome until onboarding is started', () => {
     expect(DEFAULT_SETTINGS.onboarded).toBe(false);
-    expect(entryRoute({ onboarded: false })).toBe('/welcome');
+    expect(DEFAULT_SETTINGS.onboarding_step).toBe(1);
+    expect(entryRoute({ onboarded: false, onboarding_step: 1 })).toBe('/welcome');
   });
-  it('never shows Welcome again after onboarding', () => {
-    expect(entryRoute({ onboarded: true })).toBe('/start');
+  it('resumes at the same onboarding page after a restart', () => {
+    expect(entryRoute({ onboarded: false, onboarding_step: 2 })).toBe('/onboarding/security');
+    expect(entryRoute({ onboarded: false, onboarding_step: 3 })).toBe('/onboarding/accounts');
+    expect(entryRoute({ onboarded: false, onboarding_step: 4 })).toBe('/onboarding/tracking');
+  });
+  it('never shows Welcome or onboarding again once finished', () => {
+    expect(entryRoute({ onboarded: true, onboarding_step: 1 })).toBe('/start');
+    expect(entryRoute({ onboarded: true, onboarding_step: 3 })).toBe('/start');
   });
 });
 
@@ -91,6 +98,6 @@ describe('Welcome screen', () => {
     await fireEvent.press(screen.getByTestId('welcome-start'));
     await fireEvent.press(screen.getByTestId('welcome-start'));
     expect(mockReplace).toHaveBeenCalledTimes(1);
-    expect(mockReplace).toHaveBeenCalledWith('/start');
+    expect(mockReplace).toHaveBeenCalledWith('/onboarding/privacy');
   });
 });

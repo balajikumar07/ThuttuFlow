@@ -3,9 +3,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { RADIUS, shadowStyle, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
+import { Icon } from './Icon';
+import type { IconName } from './iconNames';
 
 export interface SegmentedProps<T extends string> {
-  items: readonly { value: T; label: string }[];
+  items: readonly { value: T; label: string; icon?: IconName }[];
   value: T;
   onChange?: (value: T) => void;
   testID?: string;
@@ -27,6 +29,7 @@ export function Segmented<T extends string>({ items, value, onChange, testID }: 
             key={it.value}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            testID={testID ? `${testID}-${it.value}` : undefined}
             onPress={() => onChange?.(it.value)}
             style={[
               styles.item,
@@ -36,6 +39,7 @@ export function Segmented<T extends string>({ items, value, onChange, testID }: 
               ],
             ]}
           >
+            {it.icon ? <Icon name={it.icon} size={16} color={on ? 'ink' : 'sub'} /> : null}
             <AppText variant="caption" color={on ? 'ink' : 'sub'}>
               {it.label}
             </AppText>
@@ -52,6 +56,8 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 36,
     borderRadius: RADIUS.pill,
+    flexDirection: 'row',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },

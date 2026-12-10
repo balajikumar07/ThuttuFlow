@@ -71,9 +71,7 @@ async function getOrCreateKey(): Promise<string> {
 
 /** Opens the right database for where the app is running (see dbMode.ts). */
 export function openDb(): Promise<OpenedDb> {
-  return dbModeFor(isRunningInExpoGo()) === 'dev-plain'
-    ? openDevPlainDb()
-    : openEncryptedDb();
+  return dbModeFor(isRunningInExpoGo()) === 'dev-plain' ? openDevPlainDb() : openEncryptedDb();
 }
 
 export async function openEncryptedDb(): Promise<OpenedDb> {

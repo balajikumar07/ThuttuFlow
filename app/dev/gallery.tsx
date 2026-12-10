@@ -299,12 +299,7 @@ function ButtonSamples() {
   return (
     <>
       <Button label={B.primary} onPress={tapped(B.primary)} />
-      <Button
-        label={B.secondary}
-        variant="secondary"
-        icon="pencil"
-        onPress={tapped(B.secondary)}
-      />
+      <Button label={B.secondary} variant="secondary" icon="pencil" onPress={tapped(B.secondary)} />
       <Button label={B.ghost} variant="ghost" icon="keypad" onPress={tapped(B.ghost)} />
       <Button label={B.dashed} variant="dashed" icon="plus" onPress={tapped(B.dashed)} />
       <Button label={B.disabled} disabled onPress={tapped(B.disabled)} />

@@ -14,6 +14,8 @@ export interface ButtonProps {
   onPress?: () => void;
   variant?: ButtonVariant;
   icon?: IconName;
+  /** Put the icon after the label ("Get started →"). */
+  iconAfter?: boolean;
   disabled?: boolean;
   loading?: boolean;
   style?: ViewStyle;
@@ -26,6 +28,7 @@ export function Button({
   onPress,
   variant = 'primary',
   icon,
+  iconAfter,
   disabled,
   loading,
   style,
@@ -62,10 +65,11 @@ export function Button({
         <ActivityIndicator color={t.c[fg]} />
       ) : (
         <>
-          {icon ? <Icon name={icon} size={20} color={fg} /> : null}
+          {icon && !iconAfter ? <Icon name={icon} size={20} color={fg} /> : null}
           <AppText variant="bodyStrong" weight="semibold" color={fg}>
             {label}
           </AppText>
+          {icon && iconAfter ? <Icon name={icon} size={20} color={fg} /> : null}
         </>
       )}
     </Pressable>

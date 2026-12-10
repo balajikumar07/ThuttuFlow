@@ -20,6 +20,10 @@ export interface Settings {
   sms_checkpoint_ts: number | null;
   last_backup_ts: number | null;
   onboarded: boolean;
+  /** Onboarding page to resume at (1 = 1A … 4 = 1D) if the app is closed mid-way. */
+  onboarding_step: number;
+  /** 1C drafts (nicknames, last 4 digits, limits) as JSON, so they survive a restart. */
+  onboarding_draft: string;
 }
 
 export type SettingKey = keyof Settings;
@@ -37,7 +41,11 @@ export const DEFAULT_SETTINGS: Settings = {
   sms_checkpoint_ts: null,
   last_backup_ts: null,
   onboarded: false,
+  onboarding_step: 1,
+  onboarding_draft: '',
 };
+
+export const ONBOARDING_STEPS = 4;
 
 const ENUMS: Partial<Record<SettingKey, readonly string[]>> = {
   theme: ['ocean', 'heritage'],
@@ -59,6 +67,11 @@ export function decodeSetting<K extends SettingKey>(key: K, raw: string | undefi
     if (raw === 'true') return true as Settings[K];
     if (raw === 'false') return false as Settings[K];
     return def;
+  }
+  if (typeof def === 'string') return raw as Settings[K];
+  if (key === 'onboarding_step') {
+    const n = Number(raw);
+    return (Number.isInteger(n) && n >= 1 && n <= ONBOARDING_STEPS ? n : def) as Settings[K];
   }
   // nullable timestamps
   if (raw === '') return null as Settings[K];

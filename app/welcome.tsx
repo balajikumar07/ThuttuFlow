@@ -39,8 +39,7 @@ export default function Welcome() {
   const start = useCallback(() => {
     if (leaving.current) return;
     leaving.current = true;
-    // Screen 1 will point this at onboarding 1A.
-    router.replace('/start');
+    router.replace('/onboarding/privacy');
   }, []);
 
   const pan = usePanGesture({
@@ -179,7 +178,13 @@ const styles = StyleSheet.create({
   photo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   top: { paddingHorizontal: 16 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  emblem: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  emblem: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   glass: {
     backgroundColor: WELCOME.glassBg,
     borderColor: WELCOME.glassBorder,

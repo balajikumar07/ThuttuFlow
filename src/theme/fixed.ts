@@ -71,6 +71,19 @@ export const WELCOME = {
   chevronBorder: 'rgba(255,255,255,.5)',
 };
 
+/** White text and glass on pattern art (hero, lock, theme preview). */
+export const ON_PATTERN = {
+  ink: '#FFFFFF',
+  glassBg: 'rgba(255,255,255,.14)',
+  glassBorder: 'rgba(255,255,255,.35)',
+};
+
+/** 1B theme cards: the three swatch dots per theme. */
+export const THEME_SWATCHES: Record<ThemeName, readonly [string, string, string]> = {
+  ocean: ['#002D37', '#186663', '#D2AF94'],
+  heritage: ['#B8321E', '#E9962E', '#138E8A'],
+};
+
 /** `#RRGGBB` + alpha (0–1) → `rgba(...)`. Used for the design's `${b}55` chevron fill. */
 export function withAlpha(hex: string, alpha: number): string {
   const n = Number.parseInt(hex.slice(1), 16);

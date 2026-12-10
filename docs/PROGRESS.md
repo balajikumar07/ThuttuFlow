@@ -11,8 +11,8 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 | Step | Status | Notes |
 |---|---|---|
 | Phase 0 — Foundation (project, tokens, components, DB) | ✅ Approved | Built 2026-12-09; switched to Expo Go and checked on the owner's S24 2026-12-10 |
-| Screen W — Welcome | 👀 Waiting for owner review | Built 2026-12-10 |
-| Screen 1 — Onboarding 1A–1D | ⬜ | |
+| Screen W — Welcome | ✅ Approved | Built and checked on the S24 2026-12-10 |
+| Screen 1 — Onboarding 1A–1D | 👀 Waiting for owner review | Built 2026-12-10 |
 | Screen 0 — App lock + Forgot PIN | ⬜ | Frames 0A–0H |
 | Screen 2 — Home | ⬜ | Frames 2A–2D, fixture data first |
 | Screen 4 — Add entry sheet | ⬜ | |
@@ -171,6 +171,83 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 4. Tap the bottom area (chevron / "Swipe up to start") instead. It also moves on.
 5. Gallery → switch to Heritage, then **Show Welcome again**. The emblem, quote mark, divider, "freedom" and the chevron change to the Heritage teal.
 
+## Screen 1 — Onboarding 1A–1D
+
+### Done
+- **Pages** (`app/onboarding/`), sharing a frame (`ObScreen`): back, 4-part progress, "n of 4", title block, scrolling body, footer at the bottom.
+  - **1A · Privacy promise** (`privacy.tsx`): pattern hero with glass shield and "PRIVATE BY DESIGN", 3 promise cards, "Get started →".
+  - **1B · Security and appearance** (`security.tsx`):
+    - Ocean/Heritage theme cards and Day/Dark/System apply live and are saved.
+    - **Biometric lock:** the toggle shows only when the phone has a fingerprint/face enrolled. Turning it on asks for the fingerprint first.
+    - **Backup PIN:** opens the PIN sheet. **Continue stays disabled until a PIN is set.**
+  - **PIN sheet** (`src/components/PinSetupSheet.tsx`, reused later by 0F and 7F):
+    - Enter, then Confirm (step pills).
+    - 1234 and repeated digits (0000, 7777 …) are blocked before Confirm, with "1234 is too easy to guess. Try another."
+    - A mismatch shakes, shows "PINs don't match…" and starts again at Enter.
+  - **1C · Add banks and cards** (`accounts.tsx`):
+    - Each account has: Bank/Card switch, nickname, last 4 digits ("•••• ", counter n/4, amber warning).
+    - Cards also have: live card-art preview, credit limit (₹), billing date.
+    - Trash removes an account; "Add another" adds one. Continue works with zero accounts (Cash in hand always exists).
+  - **1D · Choose how Thuttu tracks** (`tracking.tsx`):
+    - Auto-SMS card (Recommended), UPI matching card (Optional) with a toggle and a "see how" sheet.
+    - The activation note shows the exact time now in IST.
+    - "Allow and start tracking" and "Skip — use manual entry only".
+- **PIN storage** (`src/security/`):
+  - Only a salted PBKDF2-SHA256 hash is stored, in SecureStore (Android Keystore). The PIN itself is never stored.
+  - Rounds are measured on the phone so one check takes about 0.5 s (owner choice), within 20k–310k, and saved with the hash.
+  - Constant-time comparison.
+  - Packages: `@noble/hashes` 2.5.0 (owner approved).
+- **Biometrics:** `expo-local-authentication` 58.0.3 (owner approved).
+- **Resume:** the page is saved (`onboarding_step`). Closing the app mid-way reopens the same page, skipping Welcome. 1C drafts are saved as you type (`onboarding_draft`): nicknames, last 4, limit and day only.
+- **Saving:**
+  - 1C Continue saves the accounts. Going back and continuing again replaces them, with no duplicates.
+  - The DB still refuses anything but 4 digits.
+  - 1D sets `activation_ts = now` (older SMS ignored), `sms_enabled`, and `onboarded = true`, and clears the drafts.
+- **Tests:** `onboarding.rules`, `onboarding.db`, `onboarding.ui`, and the updated `welcome` tests, 31 new in total.
+  - PIN rules, mismatch and weak flow
+  - PIN hash (salted, verify, wrong PIN, rounds limits)
+  - last-4 sanitising (a pasted full number keeps only 4 digits)
+  - draft validation and restore
+  - save/replace/rollback in a real DB
+  - finish settings
+  - resume routes
+  - IST activation time
+  - the PIN sheet and page frame on screen
+- **Checks:** typecheck ✅, lint ✅, tests ✅ (13 suites, 179 tests), Android bundle export ✅.
+
+### Not done yet / differences from the design
+- **SMS permission in Expo Go:** Expo Go can't be given SMS permission, so "Allow and start tracking" always falls back to manual mode with the message "SMS permission wasn't given…". This is the brief's denied-permission path. The real permission comes with Phase 9b in the APK.
+- **UPI toggle:** saves your choice (`upi_tagging`) only. Opening Android's notification-access settings and reading UPI alerts is Phase 9b (APK only).
+- **PIN strength in Expo Go:** about 0.5 s of JavaScript PBKDF2 (probably 20k–100k rounds). Phase 10 moves to native code at ≥ 310k rounds, and existing PINs upgrade on the next unlock (`needsUpgrade`).
+- **Credit limit field:** shows the digits as typed ("50000"), not grouped ("50,000") while typing.
+- **Card fields:** a billing date is required for cards (needed for bill cycles); the credit limit is optional. The due day is added later in Accounts (Screen 6).
+- **The design's "Set PIN" button** uses 14 px text; ours uses the standard 15 px button text.
+
+### New UI, needs review
+- **Billing date picker** (`DayPickerSheet`): a sheet with a 1–31 grid. No design frame exists.
+- **"Set a PIN to continue"** caption above the disabled Continue (1B), and "PIN is set" in green after saving.
+- **"Saving your PIN…"** state in the PIN sheet while the hash is computed.
+- **"Allow restricted settings" sheet** (1D "see how"): 3 numbered steps and a privacy note.
+- **1C validation:** red field errors, plus "Finish or remove the highlighted account to continue".
+- **Temporary page after setup** (`app/start.tsx`): shows the saved account count and SMS on/off, and has a dev-only "Reset setup and start again" button.
+
+### How to see it on the phone
+1. `npm start`, or press `r`, then scan the QR code. If you already finished setup once, tap **Reset setup and start again (dev)**.
+2. **Welcome → swipe up → 1A.** Tap **Get started**.
+3. **1B:**
+   - Tap Heritage / Ocean and Day / Dark / System. The page changes instantly.
+   - Tap **Set PIN**. Try 1234 (blocked), then 2580 + 2581 (mismatch), then a good PIN twice. "PIN is set" appears and Continue turns on.
+   - If your fingerprint is set up, try the biometric toggle.
+4. **1C:**
+   - Type a nickname and 4 digits.
+   - Switch to Credit card and watch the card art update.
+   - Pick a billing date. Add another account, then delete one.
+   - **Close Expo Go here and reopen.** It should come back to 1C with your typing.
+5. **1D:**
+   - The note shows today's time. Tap **see how**.
+   - Tap **Allow and start tracking**. In Expo Go it falls back to manual with a message.
+   - The temporary page shows how many accounts were saved.
+
 ## Phase 10 hardening checklist (owner approved the goals, 2026-12-10)
 Goals: make copying slow and painful, and keep nothing valuable inside the app.
 Nothing here is built yet. Items marked (dep) need dependency approval at Phase 10.
@@ -206,7 +283,7 @@ Nothing here is built yet. Items marked (dep) need dependency approval at Phase 
 - Anything that harms the user's device: code bombs or deliberate slowdowns.
 
 ## New UI waiting for review
-- **Temporary start page** (`app/start.tsx`, was the Phase 0 placeholder): shown after Welcome until Screen 1 exists.
+- **Temporary start page** (`app/start.tsx`, was the Phase 0 placeholder): shown after onboarding until Screens 0 and 2 exist.
 - **Database error screen** (boot): shown if the encrypted DB can't open (key missing, no SQLCipher, migration failed), with "Try again". No design frame exists; built in the same style. Needs review.
 - **Component gallery**: dev builds only, never in release.
 
