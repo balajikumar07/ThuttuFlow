@@ -22,7 +22,7 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 | Screen 5 — Borrowed | 👀 Waiting for owner review | Built 2026-12-11 (frames 5A–5G); also the 3B link row and a Home "Borrowed due" fix |
 | Screen 7 — Profile, career, settings | 👀 Waiting for owner review | Built 2026-12-11 with Screen 8 (frames 7A–7K; 7G screenshot toggle and reminders not built) |
 | Screen 8 — Reports and backup | 👀 Waiting for owner review | Built 2026-12-11 (frames 8A–8G); also Home 2D reminder, Home/Ledger export, 0H restore |
-| Phase 9a — SMS parser + "Paste sample SMS" test box | ⬜ | Works in Expo Go; fake sample messages only |
+| Phase 9a — SMS parser + "Paste sample SMS" test box | 👀 Waiting for owner review | Built 2026-12-11; 66 fake samples (HDFC, SBI, ICICI, Axis, Kotak), test page in Profile → SMS |
 | Phase 9b — Native SMS reader | ⬜ | APK only; can't run in Expo Go |
 | Phase 10 — Polish, hardening and release APK | ⬜ | SQLCipher on, no INTERNET, hardening checklist below, APK built on Linux (GitHub Actions or EAS; decide then) |
 
@@ -589,6 +589,71 @@ The owner asked for both screens in one step.
 5. **Backup:** Reports → **Export encrypted backup** → password twice → Create → Save to a folder.
 6. **Restore:** Reports → **Restore backup** → pick the file → password → tick → Restore and restart. Try a wrong password first: nothing changes.
 7. **2D reminder:** it shows on Home if you have entries and no backup yet. "Remind me in 7 days" hides it.
+
+## Phase 9a — SMS reader + "Test the SMS reader" box (2026-12-11)
+
+### Done
+- **Banks:** HDFC, SBI, ICICI, Axis, Kotak and their credit cards. This is the brief's default list; the owner didn't pick one, so it is recorded in DECISIONS.md as changeable.
+- **Reader** (`src/sms/`, pure TypeScript, no DB):
+  - **`banks.ts`:** bank and card sender headers (e.g. AD-HDFCBK, VM-SBICRD, JD-ICICIT-S), plus the user's own per-account "SMS keyword".
+  - **`parse.ts`:**
+    - **Dropped as junk:** OTPs and security codes, offers and promos, balance-only alerts, failed or declined transactions.
+    - **Also dropped:** reminders and requests ("is due", "will be debited", "has requested money"), and card-issuer "payment received" messages (the bank's SMS records the bill).
+    - **Reads:**
+      - the amount in paise (Rs / INR / ₹ / no currency as in SBI's "debited by 420.0"), skipping balances and limits
+      - debit or credit
+      - masked last-4 groups only, never phone numbers
+      - mode (UPI / IMPS / NEFT / RTGS / ATM / Card / Auto-debit / Cheque / NetBanking)
+      - the reference (UTR, UPI ref, RRN)
+      - merchant or payee (name or VPA)
+      - the date and time written in the SMS
+  - **`classify.ts`:** the brief's pipeline:
+    - **Gates:** the activation time; ignored senders and spam words; accounts whose SMS tracking is off.
+    - **Account by last 4:** no match means "Unknown •••• 1234" and review.
+    - **Card swipe:** spending on that card.
+    - **Card bill from a bank:** bank → card transfer, not spending.
+    - **Money between your own banks:** self-transfer.
+    - **Salary:** income, Salary.
+    - **Refund or reversal:** income, Refund / cashback.
+    - **Other debits:** category from your merchant rules, otherwise Uncategorized with review.
+    - **Other credits:** income with review (you pick the source).
+- **Ingest** (`src/db/queries/sms.ts`):
+  - **Duplicates:** the key is the reference, or debit/credit + amount + last 4 + 2-minute time. Reading the same SMS again saves nothing (idempotent).
+  - **Self-transfer seen by both banks:** saved once.
+  - **Manual twin:** if you already entered the same amount on the same account within ±1 day, your manual row stays and the SMS row is stored hidden and linked to it, so nothing is counted twice.
+  - **Batches:** `ingestBatch` (for the real inbox in 9b) also moves `sms_checkpoint_ts`.
+  - **The SMS text is never stored**, only the fields above.
+- **"Test the SMS reader" page** (`app/(tabs)/sms-test.tsx`, Profile → SMS → Test the SMS reader):
+  - Sender + message box, or 9 sample buttons.
+  - "Read SMS" shows Will be saved / Will be skipped (with the reason) and every field.
+  - "Save to ledger" runs the real pipeline, so a second save says "Already saved".
+  - In Expo Go tracking is off, so the page skips the date gate and says so.
+- **Samples:** 66 fake SMS in `src/sms/fixtures/samples.ts`: debits, credits, cards, bills, self-transfers, salary, refunds, 30 that must be dropped, and an unknown account.
+- **Tests:**
+  - `__tests__/sms.test.ts` (85): every sample, the reader pieces, and the DB rules (idempotent re-run, rules, nothing saved for junk, card bill, self-transfer pair, manual twin, unknown account, batch + checkpoint).
+  - `__tests__/smsTest.ui.test.tsx` (2).
+- **Test setup:** the Jest per-test timeout is now 20 s (was 5 s). The big screens suite passed alone but timed out when all 22 suites ran at once on this PC.
+- **Checks:** typecheck ✅, lint ✅, tests ✅ (22 suites, 381 tests), Android bundle export ✅.
+
+### Not done yet / known gaps
+- **Real SMS formats:** the samples are written from public formats, not the owner's real messages. Some real wordings will parse poorly until real (anonymised) samples are added. Unsure rows go to "Needs review" rather than being dropped.
+- **Unknown account:** shown as a note "Account ••1234 isn't added yet" (there is no column for it; adding one needs a DB migration). There is no "Add this account" shortcut yet.
+- **Reading the inbox and live SMS:** Phase 9b, APK only (Expo Go can't get SMS permission).
+- **UPI app tagging** from GPay / PhonePe / Paytm notifications: Phase 9b, APK only.
+- **"Skipped this week" counts** on 7I: need the 9b reader to count skipped SMS.
+- **Lent money ↔ bank SMS link** (noted in Screen 5): still not built. It needs two new transaction types (a DB change); ask before adding. A bank debit for money you lent shows as spending with "Needs review" for now.
+
+### New UI, needs review
+- **The whole "Test the SMS reader" page.** No design frame exists; it is built from the existing input, chip, card and info styles.
+
+### How to see it on the phone
+1. `npm start` (or press `r`), scan the QR code and unlock.
+2. Profile (Home avatar) → **SMS** group → **Test the SMS reader**.
+3. Tap a sample (e.g. `hdfc-upi-sent`) → **Read SMS** → check the fields.
+   - It will say "Unknown •••• 4821" unless you have an account with those last 4 digits; add one in Accounts to see it match.
+4. **Save to ledger** → open the Ledger: the row is there with "Needs review". Tap Save again: "Already saved".
+5. Try `otp-hdfc-card` or `promo-loan`: "Will be skipped" with the reason.
+6. Paste your own bank SMS (change the digits first) and see how it reads. Send me any it gets wrong.
 
 ## Phase 10 hardening checklist (owner approved the goals, 2026-12-10)
 Goals: make copying slow and painful, and keep nothing valuable inside the app.

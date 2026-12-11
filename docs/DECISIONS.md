@@ -70,9 +70,9 @@ I've filled in sensible defaults. Change any line you disagree with, and replace
 ## SMS reading (needed for Phase 9)
 | Item | Value |
 |---|---|
-| Banks to support first | `TBD` e.g. HDFC, SBI, ICICI, Axis, Kotak |
-| Credit cards to support first | `TBD` |
-| Sample SMS for testing | `TBD`: paste 3–5 real messages per bank into `src/sms/fixtures/` **after replacing names, account digits and reference numbers with fake ones** |
+| Banks to support first | HDFC, SBI, ICICI, Axis, Kotak (default from the brief, used in Phase 9a on 2026-12-11; owner may change) |
+| Credit cards to support first | The same banks’ cards: HDFC, SBI Card, ICICI, Axis, Kotak (default, owner may change) |
+| Sample SMS for testing | 66 fake samples written from public formats in `src/sms/fixtures/samples.ts`. Still wanted: 3–5 of the owner’s real messages per bank, **with names, account digits and reference numbers replaced by fake ones** |
 | Publish on Google Play? | No, not for now (personal use). Revisit later. |
 
 ## Reports and backup

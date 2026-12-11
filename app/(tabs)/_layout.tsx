@@ -20,7 +20,7 @@ import { useTheme } from '@/theme';
 
 const TAB_KEYS: readonly TabKey[] = ['home', 'ledger', 'borrowed', 'accounts'];
 /** Screens inside the lock but without the tab bar (Profile keeps it, with no tab highlighted). */
-const NO_TAB_BAR = ['reports', 'change-pin', 'rules', 'ignored', 'categories'];
+const NO_TAB_BAR = ['reports', 'change-pin', 'rules', 'ignored', 'categories', 'sms-test'];
 
 export default function TabsLayout() {
   const t = useTheme();
@@ -88,6 +88,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="rules" />
         <Tabs.Screen name="ignored" />
         <Tabs.Screen name="categories" />
+        <Tabs.Screen name="sms-test" />
       </Tabs>
       {!locked ? <AddEntrySheet /> : null}
       {locked ? <LockScreen txCount={txCount} /> : null}

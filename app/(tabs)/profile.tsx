@@ -477,6 +477,14 @@ export default function Profile() {
             onPress={() => router.push('/ignored')}
             testID="profile-ignored"
           />
+          <SettingRow
+            icon="msg"
+            label={R.smsTest}
+            sub={R.smsTestSub}
+            right={<Chevron />}
+            onPress={() => router.push('/sms-test')}
+            testID="profile-sms-test"
+          />
         </SettingGroup>
 
         <SettingGroup title={P.groups.categories}>
