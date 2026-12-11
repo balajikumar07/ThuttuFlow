@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Thuttu Flow SMS reader (Phase 9b).
+  READ_SMS: catch up on bank SMS since the last read (never older than the activation time).
+  RECEIVE_SMS: see a new bank SMS while the app is open.
+  The UPI listener only runs if the user turns it on in Android's "Notification access"
+  settings; it keeps the app name and time of UPI app notifications, never their text.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.READ_SMS" />
+  <uses-permission android:name="android.permission.RECEIVE_SMS" />
+
+  <application>
+    <service
+      android:name="expo.modules.thuttusms.UpiListenerService"
+      android:label="Thuttu Flow UPI tagging"
+      android:exported="true"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

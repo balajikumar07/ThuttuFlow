@@ -22,6 +22,9 @@ const HEADERS: Record<BankCode, readonly string[]> = {
   KOTAK: ['KOTAKB', 'KOTAKM', 'KMBLTD', 'KOTAKC'],
 };
 
+/** Every known bank and card header, for the native reader's sender filter (Phase 9b). */
+export const ALL_HEADERS: readonly string[] = Object.values(HEADERS).flat();
+
 /** "vm-hdfcbk-s" → "VM-HDFCBK"; plain numbers and names are upper-cased as they are. */
 export function normalizeSender(sender: string): string {
   const s = sender.trim().toUpperCase().replace(/\s+/g, '');

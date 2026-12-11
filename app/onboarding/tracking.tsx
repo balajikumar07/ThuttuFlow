@@ -21,6 +21,7 @@ import { finishOnboarding } from '@/db/queries/onboarding';
 import { getSettings, setSetting } from '@/db/queries/settings';
 import { formatDateTimeIST } from '@/domain/dates';
 import { backFromStep, useOnboardingStep } from '@/navigation/onboardingNav';
+import { applyUpiTagging } from '@/platform/smsNative';
 import { requestSmsPermission } from '@/platform/smsPermission';
 import { useLockStore } from '@/state/lockStore';
 import { useTheme } from '@/theme';
@@ -140,6 +141,7 @@ export default function Tracking() {
           onChange={(v) => {
             setUpi(v);
             setSetting(db, 'upi_tagging', v);
+            applyUpiTagging(v);
           }}
           accessibilityLabel={T.upiTitle}
         />

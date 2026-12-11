@@ -14,6 +14,7 @@ import { useDb } from '@/db/DbProvider';
 import { getSettings } from '@/db/queries/settings';
 import { transactions } from '@/db/schema';
 import { shouldLockOnResume } from '@/domain/lockout';
+import { useSmsSync } from '@/sms/useSmsSync';
 import { useAddSheet } from '@/state/addSheetStore';
 import { useLockStore } from '@/state/lockStore';
 import { useTheme } from '@/theme';
@@ -27,6 +28,7 @@ export default function TabsLayout() {
   const { db } = useDb();
   const locked = useLockStore((s) => s.locked);
   const showAdd = useAddSheet((s) => s.show);
+  useSmsSync(db);
 
   useLayoutEffect(() => {
     useLockStore.getState().setArmed(true);

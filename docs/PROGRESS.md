@@ -23,7 +23,7 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 | Screen 7 — Profile, career, settings | 👀 Waiting for owner review | Built 2026-12-11 with Screen 8 (frames 7A–7K; 7G screenshot toggle and reminders not built) |
 | Screen 8 — Reports and backup | 👀 Waiting for owner review | Built 2026-12-11 (frames 8A–8G); also Home 2D reminder, Home/Ledger export, 0H restore |
 | Phase 9a — SMS parser + "Paste sample SMS" test box | 👀 Waiting for owner review | Built 2026-12-11; 66 fake samples (HDFC, SBI, ICICI, Axis, Kotak), test page in Profile → SMS |
-| Phase 9b — Native SMS reader | ⬜ | APK only; can't run in Expo Go |
+| Phase 9b — Native SMS reader | 👀 Waiting for owner review | Built 2026-12-11; dev APK from GitHub Actions; needs a phone check with real bank SMS |
 | Phase 10 — Polish, hardening and release APK | ⬜ | SQLCipher on, no INTERNET, hardening checklist below, APK built on Linux (GitHub Actions or EAS; decide then) |
 
 ---
@@ -35,7 +35,7 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
   - The mode is chosen in `src/db/dbMode.ts`.
   - The real app (APK) always uses the encrypted `thuttuflow.db`. If SQLCipher is missing it stops with an error; it never falls back to plain.
 - **SQLCipher is off in `app.json`** (`useSQLCipher: false`) until Phase 10. The encrypted-open code is kept and unit-tested.
-- **No native-only packages until Phase 9b/10:** no SMS reader, no SQLCipher build.
+- **Native code from Phase 9b:** the SMS reader is a local module (`modules/thuttu-sms`). Expo Go still runs everything else (`npm start`); real SMS needs the dev APK (`npm run start:dev`). SQLCipher stays off until Phase 10.
 - **The real APK is built at the end on Linux** (GitHub Actions or EAS), never on this PC.
 - **Source code:** private GitHub repo `balajikumar07/thuttuflow`.
 
@@ -638,8 +638,8 @@ The owner asked for both screens in one step.
 ### Not done yet / known gaps
 - **Real SMS formats:** the samples are written from public formats, not the owner's real messages. Some real wordings will parse poorly until real (anonymised) samples are added. Unsure rows go to "Needs review" rather than being dropped.
 - **Unknown account:** shown as a note "Account ••1234 isn't added yet" (there is no column for it; adding one needs a DB migration). There is no "Add this account" shortcut yet.
-- **Reading the inbox and live SMS:** Phase 9b, APK only (Expo Go can't get SMS permission).
-- **UPI app tagging** from GPay / PhonePe / Paytm notifications: Phase 9b, APK only.
+- **Reading the inbox and live SMS:** built in Phase 9b (see below).
+- **UPI app tagging** from GPay / PhonePe / Paytm notifications: built in Phase 9b.
 - **"Skipped this week" counts** on 7I: need the 9b reader to count skipped SMS.
 - **Lent money ↔ bank SMS link** (noted in Screen 5): still not built. It needs two new transaction types (a DB change); ask before adding. A bank debit for money you lent shows as spending with "Needs review" for now.
 
@@ -654,6 +654,68 @@ The owner asked for both screens in one step.
 4. **Save to ledger** → open the Ledger: the row is there with "Needs review". Tap Save again: "Already saved".
 5. Try `otp-hdfc-card` or `promo-loan`: "Will be skipped" with the reason.
 6. Paste your own bank SMS (change the digits first) and see how it reads. Send me any it gets wrong.
+
+## Phase 9b — Native SMS reader (2026-12-11)
+
+### Done
+- **Dev APK** (owner chose: GitHub Actions, development build, debug key):
+  - `.github/workflows/android-dev-build.yml` runs on Ubuntu. It runs typecheck and tests, then `expo prebuild` and `gradlew assembleDebug`.
+  - It checks that the merged manifest has READ_SMS, RECEIVE_SMS and the UPI listener, then uploads `app-debug.apk`, which is kept for 7 days.
+  - It runs by hand (Actions → Android dev build → Run workflow) and on pushes to main that change native files.
+  - Signed with the standard debug key made fresh on the runner. No keystore or secret anywhere; the owner's release key is Phase 10.
+  - New package `expo-dev-client` ~58.0.22, approved by the owner's choice of a development build. It lets the APK load JavaScript from this PC like Expo Go does.
+  - New scripts: `npm run start:dev` and `npm run start:dev:tunnel`. `npm start` still opens Expo Go.
+- **Native module** `modules/thuttu-sms` (Kotlin, Android only, found by Expo autolinking):
+  - **Inbox catch-up:** reads inbox SMS newer than a given time, from bank senders only. The app passes every known bank header plus each account's own SMS keyword. Personal SMS never reach JavaScript.
+  - **Live:** while the app is open, a new bank SMS sends a signal with the sender and time only, no text. The app then reads it from the inbox after 3 s, and again at 15 s if the SMS app was slow to save it.
+    - This way every SMS has one source and one time, so the 2-minute duplicate key can't split it in two.
+    - The receiver only accepts broadcasts from the system (`BROADCAST_SMS`).
+  - **UPI tagging** (optional): a notification listener keeps only which UPI app posted a notification and when, for 2 days. It covers GPay, PhonePe, Paytm, BHIM, CRED and Amazon Pay, and never reads the notification text.
+    - It runs only after the user gives "Notification access" in Android settings. Turning the toggle on opens that page; turning it off clears the list.
+  - Permissions READ_SMS and RECEIVE_SMS come from the module's manifest. Release still removes INTERNET.
+- **App side:**
+  - `src/platform/smsNative.ts`: the bridge. It is `null` in Expo Go and tests, so the app stays manual there.
+  - `src/sms/sync.ts`:
+    - `catchUp` reads from max(activation time, last resume, checkpoint − 5 min) and runs the 9a pipeline (`ingestBatch`). Re-reading the overlap saves nothing twice.
+    - It also drops anything older than that from the reader, so old SMS are ignored even if Android returns them.
+    - A UPI payment SMS gets the UPI app nearest in time, within ±3 minutes.
+  - `src/sms/useSmsSync.ts` (in the tabs layout): catch-up on open, on return to the app and after live signals. Home and Ledger refresh at once.
+  - **1D "Allow and start tracking"** now gets the real permission in the APK.
+  - **Profile → Auto-SMS → Resume** asks for the permission again. If it is refused, tracking stays paused with a message.
+    - Resuming sets a new `sms_floor_ts`, so SMS from the paused time are never read, even within the 5-minute overlap.
+- **Tests:** `__tests__/smsSync.test.ts` (12) covers:
+  - the read window (activation, resume floor, overlap) and the sender list
+  - UPI matching
+  - the gates (no module, tracking off, no permission, not started)
+  - idempotent re-reads and the checkpoint
+  - dropping old SMS from a misbehaving reader
+  - UPI tags on and off, and the UPI switch
+  - the hook: catch-up on open, live signal → catch-up, listener removed on close
+- **Checks:** typecheck ✅, lint ✅, tests ✅ (23 suites, 393 tests), Android bundle export ✅. Autolinking finds `thuttu-sms` and `expo-dev-client`. **The Kotlin has not been compiled yet:** there is no Java or Android SDK on this PC. The first GitHub Actions run is the compile check.
+
+### Differences from the brief
+- **No `pending_sms` queue.** The brief stored live SMS encrypted in `pending_sms` for later. Instead, the inbox itself is the queue: SMS that arrive while the app is closed are read by the next catch-up. No SMS text is ever written by the app, not even encrypted. The table stays in the schema, unused (removing it is a migration; ask first).
+- **No reading while the app is closed** (brief: optional WorkManager job, "not needed for v1"). New SMS show up when you next open the app.
+
+### Not done yet / known gaps
+- **Not checked on the phone yet.** This needs the APK and real bank SMS.
+- **"Allow restricted settings":** Android 13+ may block SMS permission and/or Notification access for apps installed from a file. If the permission dialog doesn't show or the switch is greyed out: App info → ⋮ → Allow restricted settings, then try again. (The 1D "see how" sheet already explains this for UPI.)
+- **Real SMS formats:** as in 9a, wordings the samples miss go to "Needs review" or are skipped. Use the test page and send me any it gets wrong.
+- **"Skipped this week" counts** on 7I: still not counted.
+- **Lent money ↔ bank SMS link:** still not built (needs a DB change; ask first).
+- **Installing the dev APK replaces nothing in Expo Go,** but it is a different app install from any later release APK. The release APK (Phase 10) is signed with the owner's key, so the dev APK must be uninstalled first, which erases its fake data (owner agreed).
+
+### New UI, needs review
+- None. A new message "SMS permission wasn't given, so tracking stays paused." appears after a refused Resume.
+
+### How to see it on the phone
+1. Push to GitHub (done with this step). On github.com → the repo → **Actions** → **Android dev build** → it runs on its own; or press **Run workflow**. It takes about 15–25 minutes.
+2. Open the finished run → **Artifacts** → download `thuttuflow-dev-apk` (a zip), unzip it on the phone → install `app-debug.apk`. Allow "Install unknown apps" for your browser or file manager when asked.
+3. On the PC: `npm run start:dev` (or `npm run start:dev:tunnel` if the phone is on another network). Open **Thuttu Flow** on the phone. It shows the dev launcher: pick the PC's server or scan the QR.
+4. Go through onboarding (fake data only). On 1D tap **Allow and start tracking**, then allow SMS. If no dialog appears, see "Allow restricted settings" above.
+5. Wait for a real bank SMS (or make a small UPI payment). With the app open it shows in Home and Ledger within a few seconds. With the app closed it shows the next time you open it.
+6. Optional: Profile → **UPI app notification tagging** on, give Notification access, make a GPay/PhonePe payment: the row shows "UPI · GPay".
+7. Older SMS (before activation) never appear.
 
 ## Phase 10 hardening checklist (owner approved the goals, 2026-12-10)
 Goals: make copying slow and painful, and keep nothing valuable inside the app.

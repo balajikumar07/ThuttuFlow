@@ -16,6 +16,8 @@ import { AddPill, Chevron, SettingGroup, SettingRow } from '@/components/profile
 import { AutoLockSheet, EraseSheet, NameSheet } from '@/components/profile/ProfileSheets';
 import { RoleSheet } from '@/components/profile/RoleSheet';
 import { useToast } from '@/components/Toast';
+import { requestSmsPermission } from '@/platform/smsPermission';
+import { applyUpiTagging } from '@/platform/smsNative';
 import { copy } from '@/copy';
 import { useDb } from '@/db/DbProvider';
 import { getBudgets } from '@/db/queries/accounts';
@@ -134,9 +136,17 @@ export default function Profile() {
       {
         text: S.resume,
         onPress: () => {
-          // Resuming never reads the SMS that arrived while paused.
-          setSetting(db, 'sms_checkpoint_ts', nowMs());
-          set('sms_enabled', true);
+          void (async () => {
+            if ((await requestSmsPermission()) === 'denied') {
+              toast.show(S.denied);
+              return;
+            }
+            // Resuming never reads the SMS that arrived while paused.
+            const now = nowMs();
+            setSetting(db, 'sms_checkpoint_ts', now);
+            setSetting(db, 'sms_floor_ts', now);
+            set('sms_enabled', true);
+          })();
         },
       },
     ]);
@@ -463,7 +473,10 @@ export default function Profile() {
             right={
               <Toggle
                 value={st.upi_tagging}
-                onChange={(v) => set('upi_tagging', v)}
+                onChange={(v) => {
+                  set('upi_tagging', v);
+                  applyUpiTagging(v);
+                }}
                 accessibilityLabel={R.upi}
                 testID="profile-upi"
               />

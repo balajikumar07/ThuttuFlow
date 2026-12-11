@@ -796,6 +796,7 @@ export const copy = {
         'SMS that arrived while tracking was paused will not be read. Only new SMS from now on.',
       resume: 'Resume',
       cancel: 'Cancel',
+      denied: 'SMS permission wasn’t given, so tracking stays paused.',
     },
     storage: (size: string) => `Local storage used: ${size} · 0 bytes on cloud`,
     version: (v: string) => `Thuttu ${v} · Nothing leaves this phone`,

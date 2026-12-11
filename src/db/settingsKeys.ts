@@ -18,6 +18,8 @@ export interface Settings {
   /** Block screenshots and hide the recents preview (DECISIONS: on by default). */
   block_screenshots: boolean;
   sms_checkpoint_ts: number | null;
+  /** Last time tracking was resumed: SMS from before it (the paused time) are never read. */
+  sms_floor_ts: number | null;
   last_backup_ts: number | null;
   onboarded: boolean;
   /** Onboarding page to resume at (1 = 1A … 4 = 1D) if the app is closed mid-way. */
@@ -51,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   biometric_enabled: false,
   block_screenshots: true,
   sms_checkpoint_ts: null,
+  sms_floor_ts: null,
   last_backup_ts: null,
   onboarded: false,
   onboarding_step: 1,

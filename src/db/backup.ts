@@ -2,7 +2,7 @@
  * Backup dump and restore (Screen 8F / 8G). The file format lives in domain/backup.ts.
  * - Everything the user made is included. Device-only state is not: the PIN (SecureStore),
  *   the database key, lockout counters, the picked download folder, onboarding drafts,
- *   biometric choice, and the SMS ingest queue (pending_sms holds encrypted SMS bodies).
+ *   biometric choice, and the unused SMS ingest queue (pending_sms; 9b reads the inbox instead).
  * - Restore replaces every table in ONE transaction: any bad row rolls the whole thing back,
  *   so the phone never ends up half-restored. The career timeline's append-only triggers are
  *   dropped only inside that transaction and re-created from the same migration SQL.

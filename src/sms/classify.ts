@@ -13,6 +13,8 @@ export interface SmsInput {
   body: string;
   /** When the phone received it (epoch ms). */
   receivedAt: number;
+  /** UPI app seen paying at about this time (Phase 9b tagging), e.g. "Google Pay". */
+  upiApp?: string | null;
 }
 
 export interface SmsAccount {
@@ -55,6 +57,8 @@ export interface SmsTxPlan {
   categoryId: number | null;
   merchant: string | null;
   mode: SmsMode | null;
+  /** Only for UPI payments, when UPI tagging found the app. */
+  upiApp: string | null;
   ref: string | null;
   /** Account digits that matched no saved account ("Unknown •••• 1234"). */
   unknownLast4: string | null;
@@ -170,6 +174,7 @@ export function classifySms(msg: SmsInput, ctx: SmsContext): Decision {
     accountId: source?.id ?? null,
     merchant: p.merchant,
     mode: p.mode,
+    upiApp: p.mode === 'UPI' ? (msg.upiApp ?? null) : null,
     ref: p.ref,
     unknownLast4,
     dedupeKey: dedupeKey(p, (source ?? firstCard)?.last4 ?? unknownLast4, at),

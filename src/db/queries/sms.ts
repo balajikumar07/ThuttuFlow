@@ -132,6 +132,7 @@ export function ingestSms(db: AppDb, msg: SmsInput, now: number, ctx = loadSmsCo
         merchant: p.merchant,
         note: p.unknownLast4 ? `Account ••${p.unknownLast4} isn’t added yet` : null,
         mode: p.mode,
+        upiApp: p.upiApp,
         source: 'sms',
         ref: p.ref,
         dedupeKey: p.dedupeKey,
