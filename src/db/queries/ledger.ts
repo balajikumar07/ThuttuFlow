@@ -12,11 +12,16 @@ import type { AppDb } from '../client';
 import {
   accounts,
   borrowings,
-  borrowPayments,
   categories,
   merchantRules,
   transactions,
 } from '../schema';
+
+/**
+ * Total paid back on a borrowing. Plain SQL with explicit table names: Drizzle prints columns
+ * without the table in a one-table select, and an unqualified "id" would mean borrow_payments.id.
+ */
+const PAID_SUM = sql<number>`coalesce((select sum(bp.amount) from borrow_payments bp where bp.borrowing_id = "borrowings"."id"), 0)`;
 
 export function listAccounts(db: AppDb): (AccountRef & {
   bankName: string | null;
@@ -203,7 +208,8 @@ export function linkExtraToSms(
     .run();
 }
 
-export type Classification = 'normal' | 'self' | 'bill';
+/** 'keep': a row linked to borrowed money keeps its kind and subtype. */
+export type Classification = 'normal' | 'self' | 'bill' | 'keep';
 
 export interface TxEdit {
   merchant: string | null;
@@ -223,7 +229,9 @@ export interface TxEdit {
 export function updateTx(db: AppDb, row: LedgerRow, e: TxEdit, now: number): void {
   let kind = row.kind;
   let subtype = row.subtype;
-  if (e.classification === 'self') {
+  if (e.classification === 'keep') {
+    // unchanged
+  } else if (e.classification === 'self') {
     kind = 'transfer';
     subtype = 'self_transfer';
   } else if (e.classification === 'bill') {
@@ -301,7 +309,7 @@ export function activeBorrowings(
       person: borrowings.person,
       amount: borrowings.amount,
       dueDate: borrowings.dueDate,
-      paid: sql<number>`coalesce((select sum(${borrowPayments.amount}) from ${borrowPayments} where ${borrowPayments.borrowingId} = ${borrowings.id}), 0)`,
+      paid: PAID_SUM,
     })
     .from(borrowings)
     .where(and(eq(borrowings.status, 'active'), eq(borrowings.direction, 'borrowed')))

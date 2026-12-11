@@ -14,7 +14,7 @@ export interface BankFlow {
   /** Expenses from the account + transfers out of it (card bills included: the money left). */
   outflow: Paise;
   net: number;
-  /** The part of outflow that was transfers (self-transfer, card bill): not spending. */
+  /** The part of outflow that was self-transfers and card bills (debt repayments not included). */
   transfersOut: Paise;
 }
 
@@ -30,7 +30,7 @@ export function bankFlowFor(rows: readonly LedgerRow[], accountId: number): Bank
     else if (r.kind === 'transfer') {
       if (from) {
         outflow += r.amount;
-        transfersOut += r.amount;
+        if (r.subtype === 'self_transfer' || r.subtype === 'card_bill') transfersOut += r.amount;
       }
       if (to) inflow += r.amount;
     }

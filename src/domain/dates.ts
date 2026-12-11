@@ -75,6 +75,18 @@ export function formatLongDateTime(ts: number): string {
   return `${WEEKDAYS[t.getDay()]}, ${String(t.getDate()).padStart(2, '0')} ${MONTHS[t.getMonth()]} ${t.getFullYear()} • ${formatTimeIST(ts)}`;
 }
 
+/** "31 Dec 2026" (borrowed dates). */
+export function formatDate(ts: number): string {
+  const t = new TZDate(ts, TZ);
+  return `${String(t.getDate()).padStart(2, '0')} ${MONTHS[t.getMonth()]} ${t.getFullYear()}`;
+}
+
+/** "Sep 2026". */
+export function formatMonthYear(ts: number): string {
+  const t = new TZDate(ts, TZ);
+  return `${MONTHS[t.getMonth()]} ${t.getFullYear()}`;
+}
+
 /** "5 Jan" (card due pill). */
 export function formatDayMonth(y: number, m: number, d: number): string {
   return `${d} ${MONTHS[m - 1]}`;

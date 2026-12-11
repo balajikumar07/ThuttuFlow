@@ -19,7 +19,7 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 | Screen 3 — Ledger + detail sheet | 👀 Waiting for owner review | Built 2026-12-10 |
 | Screen 2 — Home on real data | 👀 Waiting for owner review | Done together with Screen 2 |
 | Screen 6 — Accounts, cards, limits | 👀 Waiting for owner review | Built 2026-12-10 (frames 6A–6E, 6D = masked); also fixed the 1D SMS spinner |
-| Screen 5 — Borrowed | ⬜ | |
+| Screen 5 — Borrowed | 👀 Waiting for owner review | Built 2026-12-11 (frames 5A–5G); also the 3B link row and a Home "Borrowed due" fix |
 | Screen 7 — Profile, career, settings | ⬜ | |
 | Screen 8 — Reports and backup | ⬜ | |
 | Phase 9a — SMS parser + "Paste sample SMS" test box | ⬜ | Works in Expo Go; fake sample messages only |
@@ -297,7 +297,7 @@ The owner asked for these 5 steps in one go. Home went straight to the database,
 - **Checks:** typecheck ✅, lint ✅, tests ✅ (16 suites, 223 tests), Android bundle export ✅.
 
 ### Not done yet / differences from the design
-- **Borrowed tab** is a placeholder until Screen 5. (Accounts was built in Screen 6.)
+- **Borrowed and Accounts tabs** were placeholders here; built in Screens 5 and 6.
 - **Profile:** there is no name yet (Screen 7), so Home says "Welcome back" and the avatar shows a person icon instead of "BK".
 - **Backup nudge** on Home waits for Screen 8 (backups).
 - **Export** buttons show "arrives with Reports" until Screen 8.
@@ -306,7 +306,7 @@ The owner asked for these 5 steps in one go. Home went straight to the database,
 - **Ledger:**
   - uses React Native's `SectionList`, not FlashList (no new package). Fine for a month of rows; revisit if it feels slow.
   - The design's "All modes" chip is left out (payment modes come from SMS in Phase 9).
-  - The 3B "Link as borrowed repayment / extra money" row is left out; it comes with Screen 5.
+  - The 3B "Link as borrowed money repayment" row arrived with Screen 5. "Link to an extra money entry" (for credits) is still left out.
 - **Add sheet:** dates go back 7 days only (no calendar package). The time is the current time of day.
 - **Delete:** asks to confirm instead of showing an Undo toast (the toast has no buttons).
 - **Card due date** shows only when the card has a due day. 1C doesn't ask for it; Accounts (Screen 6) will.
@@ -336,6 +336,66 @@ The owner asked for these 5 steps in one go. Home went straight to the database,
 5. **Ledger:**
    - Search "tea" or an amount; try the Type chip and Date ↑/↓.
    - Tap a row: edit the note or category, or set Self-transfer, then **Save changes**. Home totals follow.
+
+## Screen 5 — Borrowed money (built 2026-12-11)
+
+### Done
+- **5A · Borrowed tab** (`app/(tabs)/borrowed.tsx`):
+  - **+ Add** and an **I borrowed / I lent** switch.
+  - Patterned summary: total unpaid, Due this month (overdue included, the same rule as Home), Next month, Settled all-time.
+  - **Active / Settled** tabs. Filter chips with counts: All, This month, Next month, Overdue. Overdue means the due date is before today (IST) and the entry isn't settled.
+  - Each card shows initials, name, borrowed date and mode, a due badge (red border and "Was due…" when overdue), the amount left of the original, a repayment bar, the note, **Details** and **Pay / close**.
+- **5B · Add** (`src/components/borrowed/BorrowSheet.tsx`):
+  - Name with suggestions from past names (entry count and last date, or "Settled · month").
+  - Amount, date (today and the 6 days before), plan (This month / Next month / Pick a date) with a "Due by…" hint, Cash or Bank / UPI, and a note.
+  - **Bank / UPI:** if a bank credit SMS with the same amount is found within a day, it is shown with a "Link it" switch (on by default). Linking turns it into a `borrowed_in` transfer, so it never counts as income.
+- **5C · Pay / close** (`src/components/borrowed/PaySheet.tsx`):
+  - Full / Half / Custom. Custom can't be more than what's left. Half rounds up to the paisa, so two halves always close the entry.
+  - **Paid as cash**, or **Paid via bank / UPI**. Bank lists bank debits from SMS in the last 14 days (card swipes excluded), best match first: same amount and the name in the payee. The picked debit becomes a `debt_repayment` transfer, never spending.
+  - Settlement date and a note. Partial payments reduce what's left. At ₹0 the entry moves to Settled with that date and method.
+- **5D Settled:** green tick, Settled badge, settled date, and how it was paid ("Paid via bank / UPI • HDFC" or "Paid as cash").
+- **5E Empty**, **5F Masked** (every amount, % and bar hidden) and **5G I lent** (mirrored wording: "Total to get back", "Mark received", "Received all-time").
+- **Details sheet** (`DetailsSheet.tsx`): amounts, dates, how it came in, note, and every payment.
+- **3B Ledger detail:** **Link as borrowed money repayment** on bank and cash expenses picks an open borrowed entry and records the payment.
+  - Rows already linked to borrowed money show "Linked to borrowed money" instead of the classification choices, so an edit can't turn them back into spending.
+- **Ledger names:** "Debt repayment" / "Borrowed" badges, and "Borrowed money repaid / received" titles when there is no merchant. The Accounts "moved to your own accounts" line no longer includes debt repayments.
+- **Bug fixed:** the "paid so far" query matched the wrong id (Drizzle prints column names without the table), so Home's "Borrowed due" could ignore payments. Fixed in both places, with a test.
+- **Rules and tests:**
+  - `src/domain/borrowed.ts`: buckets, summary, sort, initials, form, suggestions, pay amounts, debit ranking.
+  - `src/db/queries/borrowed.ts`: list, payments, people, SMS credit match, repay debits, save, add payment.
+  - `__tests__/borrowed.test.tsx` (18):
+    - rules, including "Home Borrowed due = this screen's total"
+    - real-DB linking and settling, with Spent and Income unchanged
+    - lent kept apart
+    - 3B "keep"
+    - 5E, 5A/5D/5F, 5G, 5B, 5C (half, bank link, too much) and the 3B link row
+- **Checks:** typecheck ✅, lint ✅, tests ✅ (18 suites, 255 tests), Android bundle export ✅.
+
+### Not done yet / differences from the design
+- **Reminders** (a local notification 3 days before the due date and on it) need `expo-notifications`, a new package. Not added; ask before adding.
+  - For the same reason the 5G **"Remind me"** button is replaced by **Details**.
+- **Lent money and SMS:** lent entries record cash or bank, but don't link bank SMS yet. Tagging the debit as "Money lent" needs two new transaction types (a database change). Planned for Phase 9a, when real SMS rows exist; until then no SMS rows exist in Expo Go anyway.
+- **SMS linking** (5B credit, 5C debits) is built and unit-tested, but on the phone it only shows once Phase 9 brings SMS rows. Today it shows "No matching bank credit yet" / "No bank debits…".
+- **Dates:** "Borrowed on" and the settlement date go back 7 days only. "Pick a date" picks a day of the month (this month, or next month if it has passed), as in the Add sheet. No calendar package.
+- **Amount fields** use the standard ₹ input, not the design's large 24 px box (5B). The Pay sheet keeps the large box for Full and Half.
+- **Edit or delete an entry** isn't in the design and isn't built. Details is read-only.
+- `src/components/tabs/TabPlaceholder.tsx` is no longer used by any tab. It's kept until you OK deleting it.
+
+### New UI, needs review
+- **Details sheet** (no frame exists).
+- **Bank credit SMS card** in 5B with the "Link it" switch, and its "no match" line.
+- **"No bank debits…"** line in 5C, and the **"More than what's left"** error.
+- **Empty Settled tab** text, and the **5G empty state** ("Nobody owes you money").
+- **3B:** "Which borrowed entry does this repay?" picker and the "Linked to borrowed money" note.
+
+### How to see it on the phone
+1. `npm start` (or press `r`), scan the QR code and unlock. Tap the **Borrowed** tab: the empty state shows.
+2. **Add borrowed money:** name "Karthik S", ₹4,000, This month, Cash → Save. Add a second one: type "Ka", and Karthik S is suggested.
+3. Check that Home's **Borrowed due** shows the same total, and that Income and Spent didn't change.
+4. **Pay / close** → Half → Mark as paid: the card shows "₹2,000 left of ₹4,000" and the bar. Pay / close again → Full: it moves to **Settled history**.
+5. Tap the eye on Home, then come back: every amount on Borrowed is hidden.
+6. Switch to **I lent**: add one, then **Mark received**.
+7. **Ledger:** open a cash expense → **Link as borrowed money repayment** → pick the entry. The expense leaves Spent and the entry's "left" goes down.
 
 ## Screen 6 — Accounts, cards, limits (built 2026-12-10)
 

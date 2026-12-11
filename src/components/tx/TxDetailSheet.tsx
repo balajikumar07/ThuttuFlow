@@ -8,6 +8,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy';
 import { useDb } from '@/db/DbProvider';
+import { addPayment, listBorrowings } from '@/db/queries/borrowed';
 import {
   deleteTx,
   listCategories,
@@ -15,7 +16,9 @@ import {
   updateTx,
   type Classification,
 } from '@/db/queries/ledger';
+import { amountLeft } from '@/domain/borrowed';
 import { formatLongDateTime, nowMs } from '@/domain/dates';
+import { formatINR } from '@/domain/money';
 import { accountLong, displayKind, kindLabel, type LedgerRow } from '@/domain/ledger';
 import { useDataStore } from '@/state/dataStore';
 import { useTheme } from '@/theme';
@@ -24,9 +27,11 @@ import { AppText } from '../AppText';
 import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
+import { InfoBox } from '../InfoBox';
 import { isIconName, type IconName } from '../iconNames';
 import { Input } from '../Input';
 import { Money } from '../Money';
+import { OptionSheet } from '../OptionSheet';
 import { Sheet } from '../Sheet';
 import { Tile } from '../Tile';
 import { useToast } from '../Toast';
@@ -36,6 +41,7 @@ import { CategoryTile } from './TxRow';
 const D = copy.detail;
 
 function classOf(r: LedgerRow): Classification {
+  if (r.subtype === 'debt_repayment' || r.subtype === 'borrowed_in') return 'keep';
   if (r.kind !== 'transfer') return 'normal';
   return r.subtype === 'card_bill' ? 'bill' : 'self';
 }
@@ -67,6 +73,17 @@ function DetailBody({ row, onClose }: { row: LedgerRow; onClose: () => void }) {
   const [note, setNote] = useState(row.note ?? '');
   const [cls, setCls] = useState<Classification>(classOf(row));
   const [rule, setRule] = useState(row.source === 'sms');
+  const [linkOpen, setLinkOpen] = useState(false);
+  const canLink = row.kind === 'expense' && row.account !== null && row.account.type !== 'card';
+  const openBorrowed = useMemo(
+    () =>
+      canLink
+        ? listBorrowings(db, 'borrowed').filter(
+            (b) => b.status === 'active' && amountLeft(b) >= row.amount,
+          )
+        : [],
+    [canLink, db, row.amount],
+  );
 
   const isExpense = cls === 'normal' && row.kind !== 'income';
   const catName = cats.find((c) => c.id === categoryId)?.name ?? row.category?.name ?? '';
@@ -122,6 +139,26 @@ function DetailBody({ row, onClose }: { row: LedgerRow; onClose: () => void }) {
         },
       },
     ]);
+  };
+
+  const linkTo = (borrowingId: number) => {
+    const b = openBorrowed.find((x) => x.id === borrowingId);
+    if (!b) return;
+    addPayment(
+      db,
+      {
+        borrowingId,
+        amount: row.amount,
+        paidOn: row.occurredAt,
+        method: row.account?.type === 'cash' ? 'cash' : 'bank',
+        linkTxId: row.id,
+        note: null,
+      },
+      nowMs(),
+    );
+    bump();
+    toast.show(D.linked(b.person));
+    onClose();
   };
 
   const kind = displayKind(row);
@@ -257,43 +294,64 @@ function DetailBody({ row, onClose }: { row: LedgerRow; onClose: () => void }) {
         </View>
       ) : null}
 
-      <View style={{ gap: 8 }}>
-        <AppText variant="caption" color="sub">
-          {D.classTitle}
-        </AppText>
-        <View style={[styles.classCard, { borderColor: t.c.border, backgroundColor: t.c.surface }]}>
-          {D.classes.map((c, i) => {
-            const on = c.key === cls;
-            return (
-              <Pressable
-                key={c.key}
-                testID={`tx-class-${c.key}`}
-                onPress={() => setCls(c.key)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                style={[
-                  styles.classRow,
-                  i > 0 && { borderTopWidth: 1, borderTopColor: t.c.border },
-                ]}
-              >
-                {on ? (
-                  <View style={[styles.radio, { backgroundColor: t.c.brand }]}>
-                    <Icon name="check" size={12} color="onBrand" />
+      {canLink ? (
+        <Pressable
+          onPress={() => setLinkOpen(true)}
+          accessibilityRole="button"
+          style={[styles.ruleCard, { borderColor: t.c.border, backgroundColor: t.c.surface }]}
+          testID="tx-link-borrow"
+        >
+          <Tile icon="link" size={36} iconSize={18} bg="warnSoft" fg="warn" radius={10} />
+          <AppText weight="medium" style={styles.flex1}>
+            {D.linkBorrow}
+          </AppText>
+          <Icon name="chevR" size={20} color="muted" />
+        </Pressable>
+      ) : null}
+
+      {cls === 'keep' ? (
+        <InfoBox icon="link">{D.debtLinked}</InfoBox>
+      ) : (
+        <View style={{ gap: 8 }}>
+          <AppText variant="caption" color="sub">
+            {D.classTitle}
+          </AppText>
+          <View
+            style={[styles.classCard, { borderColor: t.c.border, backgroundColor: t.c.surface }]}
+          >
+            {D.classes.map((c, i) => {
+              const on = c.key === cls;
+              return (
+                <Pressable
+                  key={c.key}
+                  testID={`tx-class-${c.key}`}
+                  onPress={() => setCls(c.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  style={[
+                    styles.classRow,
+                    i > 0 && { borderTopWidth: 1, borderTopColor: t.c.border },
+                  ]}
+                >
+                  {on ? (
+                    <View style={[styles.radio, { backgroundColor: t.c.brand }]}>
+                      <Icon name="check" size={12} color="onBrand" />
+                    </View>
+                  ) : (
+                    <View style={[styles.radio, { borderWidth: 1.5, borderColor: t.c.strong }]} />
+                  )}
+                  <View style={styles.flex1}>
+                    <AppText weight={on ? 'semibold' : 'regular'}>{c.label}</AppText>
+                    <AppText variant="caption" weight="regular" color="muted">
+                      {c.sub}
+                    </AppText>
                   </View>
-                ) : (
-                  <View style={[styles.radio, { borderWidth: 1.5, borderColor: t.c.strong }]} />
-                )}
-                <View style={styles.flex1}>
-                  <AppText weight={on ? 'semibold' : 'regular'}>{c.label}</AppText>
-                  <AppText variant="caption" weight="regular" color="muted">
-                    {c.sub}
-                  </AppText>
-                </View>
-              </Pressable>
-            );
-          })}
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
-      </View>
+      )}
 
       <View style={styles.footer}>
         <Button
@@ -306,6 +364,20 @@ function DetailBody({ row, onClose }: { row: LedgerRow; onClose: () => void }) {
         />
         <Button label={D.save} onPress={save} style={styles.flex1} testID="tx-save" />
       </View>
+
+      <OptionSheet
+        open={linkOpen}
+        title={D.linkBorrowTitle}
+        empty={D.linkBorrowNone}
+        value={-1}
+        options={openBorrowed.map((b) => ({
+          value: b.id,
+          label: D.linkOption(b.person, formatINR(amountLeft(b), { masked: t.masked })),
+          icon: 'users' as const,
+        }))}
+        onPick={linkTo}
+        onClose={() => setLinkOpen(false)}
+      />
     </View>
   );
 }

@@ -63,6 +63,8 @@ export function accountLong(a: AccountRef | null): string {
 export function rowTitle(r: LedgerRow): string {
   if (r.merchant?.trim()) return r.merchant.trim();
   if (r.kind === 'income' && r.category?.kind === 'extra') return `Extra: ${r.category.name}`;
+  if (r.subtype === 'debt_repayment') return 'Borrowed money repaid';
+  if (r.subtype === 'borrowed_in') return 'Borrowed money received';
   if (r.kind === 'transfer') {
     return r.subtype === 'card_bill'
       ? `${r.toAccount?.nickname ?? 'Card'} bill payment`
@@ -71,10 +73,12 @@ export function rowTitle(r: LedgerRow): string {
   return r.category?.name ?? (r.kind === 'income' ? 'Income' : 'Expense');
 }
 
-/** "Debit" / "Credit" / "Self-transfer" / "Card bill". */
+/** "Debit" / "Credit" / "Self-transfer" / "Card bill" / "Debt repayment" / "Borrowed". */
 export function kindLabel(r: Pick<LedgerRow, 'kind' | 'subtype'>): string {
   if (r.kind === 'income') return 'Credit';
   if (r.kind === 'expense') return 'Debit';
+  if (r.subtype === 'debt_repayment') return 'Debt repayment';
+  if (r.subtype === 'borrowed_in') return 'Borrowed';
   return r.subtype === 'card_bill' ? 'Card bill' : 'Self-transfer';
 }
 

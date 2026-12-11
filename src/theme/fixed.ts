@@ -103,6 +103,8 @@ export function navShadow(opacity: number): string {
 export const HERO = {
   inc: '#8BEBC4',
   exp: '#FFC4BA',
+  /** Borrowed hero: "Due this month" figure. */
+  warn: '#FFD58A',
   glass: 'rgba(0,0,0,.26)',
   pill: 'rgba(0,0,0,.25)',
   shadow: '0 14px 28px rgba(0,0,0,.14)',
