@@ -80,7 +80,21 @@ export function loadRows(db: AppDb, range: Range): LedgerRow[] {
       .all()
       .map((a) => [a.id, a]),
   );
-  const cats = new Map<number, CategoryRef>(listCategories(db).map((c) => [c.id, c]));
+  // All categories, archived too: archived categories keep their history (7K).
+  const cats = new Map<number, CategoryRef>(
+    db
+      .select({
+        id: categories.id,
+        kind: categories.kind,
+        name: categories.name,
+        icon: categories.icon,
+        colorSlot: categories.colorSlot,
+        systemCode: categories.systemCode,
+      })
+      .from(categories)
+      .all()
+      .map((c) => [c.id, c]),
+  );
   const rows = db
     .select()
     .from(transactions)

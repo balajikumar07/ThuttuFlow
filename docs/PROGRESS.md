@@ -20,8 +20,8 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 | Screen 2 — Home on real data | 👀 Waiting for owner review | Done together with Screen 2 |
 | Screen 6 — Accounts, cards, limits | 👀 Waiting for owner review | Built 2026-12-10 (frames 6A–6E, 6D = masked); also fixed the 1D SMS spinner |
 | Screen 5 — Borrowed | 👀 Waiting for owner review | Built 2026-12-11 (frames 5A–5G); also the 3B link row and a Home "Borrowed due" fix |
-| Screen 7 — Profile, career, settings | ⬜ | |
-| Screen 8 — Reports and backup | ⬜ | |
+| Screen 7 — Profile, career, settings | 👀 Waiting for owner review | Built 2026-12-11 with Screen 8 (frames 7A–7K; 7G screenshot toggle and reminders not built) |
+| Screen 8 — Reports and backup | 👀 Waiting for owner review | Built 2026-12-11 (frames 8A–8G); also Home 2D reminder, Home/Ledger export, 0H restore |
 | Phase 9a — SMS parser + "Paste sample SMS" test box | ⬜ | Works in Expo Go; fake sample messages only |
 | Phase 9b — Native SMS reader | ⬜ | APK only; can't run in Expo Go |
 | Phase 10 — Polish, hardening and release APK | ⬜ | SQLCipher on, no INTERNET, hardening checklist below, APK built on Linux (GitHub Actions or EAS; decide then) |
@@ -460,6 +460,136 @@ The owner asked for these 5 steps in one go. Home went straight to the database,
 6. **Limits → Edit** → Set limit on Food → ₹5,000 → Save. The bar fills as you add Food expenses.
 7. To check the 1D fix: long-press the Home avatar → **Reset setup and start again (dev)** → go to 1D → **Allow and start tracking**. It moves on at once.
 
+## Screens 7 and 8 — Profile, settings, Reports and backup (built together, 2026-12-11)
+The owner asked for both screens in one step.
+
+### Done
+- **New packages (owner approved "Add all 4"):**
+  - `expo-print` ~58.0.9: makes the PDF on the phone.
+  - `expo-sharing` ~58.0.24: opens the Android share sheet.
+  - `@noble/ciphers` 2.5.0: AES-256-GCM for backups.
+  - `fflate` 0.8.4: gzip for backups.
+  - All four work in Expo Go and make no network calls.
+- **Navigation:** the new pages are hidden tab routes inside `(tabs)`, so the app lock covers them:
+  - `profile`, `reports`, `change-pin`, `rules`, `ignored`, `categories`.
+  - Back returns to where you came from. Only Profile keeps the tab bar.
+- **7A Profile** (`app/(tabs)/profile.tsx`):
+  - Hero: monogram or icon, name, current title @ company, "Stored only on this phone".
+  - Salary and experience cards (salary through `<Money>`, so the eye masks it).
+  - Career timeline: current role first, archived roles below, salary growth line, "Add role".
+  - Reports card.
+- **Settings in Profile:**
+  - **Appearance:** theme and Day / Dark / System.
+  - **Security:** biometrics, auto-lock (Immediately / 1 / 5 min), Change PIN, hide amounts on open.
+  - **SMS:** tracking start date (read-only), pause / resume auto-SMS, merchant rules, UPI tagging, ignored senders.
+    - Resuming never reads SMS that arrived while paused.
+  - **Money:** categories, limits (the 6E limits sheet).
+  - **Data:** reports and backup, erase.
+  - **Footer:** local storage size and app version.
+- **7B Add role** (`RoleSheet`): Promotion or New company, salary with "% vs now", start month (past months only, after the current role).
+  - Saving closes the current role at the month before and adds the new one, in one transaction.
+  - The DB triggers still refuse any edit to an archived role and any delete.
+- **7E Erase:** type ERASE, then your PIN or fingerprint. It deletes the DB, its key, the PIN and any cached export files, then restarts.
+- **7F Change PIN** (`app/(tabs)/change-pin.tsx`): current PIN (with the same lockout as the lock screen), then new and confirm.
+  - "Forgot it?" uses the phone's own screen lock.
+- **7H Merchant rules** (`rules.tsx`): search, keyword → category, "used n×", delete, and "New rule" (keyword + category grid).
+- **7I Ignored senders and spam** (`ignored.tsx`): one field.
+  - Text that looks like an SMS header ("VK-PAYTMB") becomes a sender; anything else becomes a keyword.
+  - Duplicates are refused.
+- **7J Categories** (`categories.tsx`): Expense / Extra money tabs, up / down arrows to reorder, tap to edit, archived count.
+- **7K Category sheet** (`CategorySheet`): preview, kind, name (max 24, no duplicates), 18 icons, 7 theme colour slots, Archive.
+  - "Refund / cashback" has a system code and can't be archived.
+- **8A Reports** (`app/(tabs)/reports.tsx`):
+  - By month (the year pill picks the year; future months are dimmed), by year (the year before data shows "Before tracking"), or a custom range.
+  - Account and card chips with Select all / Clear all.
+  - "Include borrowed settlements", and a Date ascending / descending switch.
+  - CSV or PDF.
+  - Live preview: matches, income and spent (masked by the eye), file name and size.
+  - **Download to phone:** saves into a folder you pick once (Android folder picker); the folder is remembered.
+  - **Share:** opens the Android share sheet.
+- **8B PDF statement:** header, Income / Spent / Net / count cards, a category donut with legend, the date-sorted table, and a borrowed-settlements section.
+  - Footer: "Generated on device by Thuttu Flow. Nothing was uploaded."
+  - Always printed in the Day colours of the current theme.
+- **CSV:** UTF-8 with BOM, so Excel shows ₹ and names correctly.
+  - Columns: Date, Time, Description, Account, Category, Type, Mode, UPI app, Debit, Credit, Note, Reference.
+  - Then totals, then a separate borrowed-settlements block.
+  - Cells starting with `= + - @` get a leading `'`, so a spreadsheet can't run them as formulas.
+- **8C Range calendar** (`RangeSheet`): From / To boxes, a Monday-first month grid, future days disabled, "Apply · n days".
+- **8D Empty state:** "No transactions in …". If the period is before SMS tracking began, it says so.
+- **8F Encrypted backup** (`BackupSheet`):
+  - Shows what's inside: transaction, account and borrowed counts, plus career and settings.
+  - Password (min 8) with a 4-bar strength meter and show / hide.
+  - Confirm, "can't recover" warning, optional hint (can't contain the password), and file name.
+  - After the file is made: **Save to a folder** or **Share**. Saves `last_backup_ts` and `last_backup_size`.
+- **Backup file format** (`src/domain/backup.ts`): `TFBK` + a readable header (date, app version, schema, KDF, hint), then gzip, then AES-256-GCM.
+  - The key is PBKDF2-SHA256 with a random 16-byte salt. Rounds are measured to take about 1.5 s, between 100k and 600k.
+  - The header is GCM associated data, so changing the hint or rounds breaks the file.
+  - The header holds no counts or amounts.
+- **What a backup leaves out:** the PIN, the DB key, the SMS queue (encrypted SMS bodies), lockout counters, the download folder, biometrics, onboarding drafts and backup dates.
+- **8G Restore** (`RestoreSheet`): pick a `.thuttu` file, see its date, size and hint, enter the password, tick "I understand", then "Restore and restart".
+  - All tables are replaced in **one transaction**. A wrong password, a damaged file or a bad row changes nothing.
+  - A backup from a newer app version is refused.
+  - The career triggers are dropped and re-created inside that transaction.
+- **0H "Restore from a backup"** on the lock screen now works: restore, then set a new PIN (the old one is forgotten), then the app restarts locked.
+- **Home:**
+  - The avatar opens Profile (long-press still opens dev tools in dev builds).
+  - The greeting shows your name. **Export** opens Reports.
+  - **2D backup reminder:** shown when you have entries and the last backup is 30+ days old (or never).
+    - "Remind me in 7 days" hides it for 7 days; ✕ hides it for 30.
+    - It shows how many entries were added since the last backup.
+- **Ledger:** the export button opens Reports.
+- **Fix:** Ledger / Home / Reports rows kept losing their category name once that category was archived. `loadRows` now reads archived categories too.
+- **Tests:** `__tests__/profile.test.tsx` (15) and `__tests__/reports.test.tsx` (24). They cover:
+  - Career: durations, validation, close + add in one step, triggers still blocking edits and deletes.
+  - Rules, ignored senders and categories: duplicate, reorder, archive, locked refund, history kept.
+  - Periods, names, calendar, account filter, sort, preview (transfers and settlements never counted).
+  - CSV escaping and formula guard, PDF HTML escaping with no links.
+  - Password strength, 2D reminder rule.
+  - Backup round-trip, wrong password, edited header, non-backup file, newer schema.
+  - Dump without SMS bodies or device settings, restore into another DB, rollback on a bad row.
+  - UI for 7H, 7I, 7J, 7K, 8A (with mask), 8D, 8F and 8G.
+- **Checks:** typecheck ✅, lint ✅, tests ✅ (20 suites, 294 tests), Android bundle export ✅.
+
+### Not done yet / differences from the design
+- **Bill and due reminders:** not built. They need `expo-notifications` (a new package, not approved yet).
+- **7G "Hide in recents / block screenshots" toggle:** not built. It needs `expo-screen-capture`; Phase 10 hardening handles it in the APK.
+- **7I:** ignored senders show "Never read" instead of "Promotional offers · added 2 Dec". A description and date need a DB migration.
+- **7I "Skipped this week"** stats are not shown; they arrive with the SMS parser (Phase 9).
+- **7J reorder:** up / down arrows instead of drag (no drag package). The hint says so.
+- **8E share sheet:** Android's own share sheet opens instead of the drawn 8-icon grid. Apps shown are the phone's.
+- **"Saved to Downloads › Thuttu":** Android asks you to pick the folder the first time (e.g. make Downloads/Thuttu), then remembers it. Expo Go can't write to Downloads directly without that.
+- **PDF size** in the preview is an estimate (~120 KB + 1.2 KB per row). The CSV size is exact.
+- **Backup button text:** "Export encrypted backup" / "Restore backup" sit on one line each instead of two.
+- **Backup in Expo Go:** PBKDF2 runs in JavaScript, so making or opening a backup takes 1–3 s with a spinner.
+- **Ledger export** opens Reports on this month; it does not carry the Ledger's filters.
+- **Current career role** still can't be edited (strict append-only); a new role closes it.
+
+### New UI, needs review
+- **Name sheet** (edit your name on Profile).
+- **New rule sheet** (7H).
+- **Empty texts:** no rules, no ignored senders or keywords.
+- **"Backup ready" step** (Save to a folder / Share) after creating a backup.
+- **"No backup yet"** line on Reports, and the 2D card's "No backup yet" title when you never backed up.
+- **Restore errors:** not a backup, newer version, wrong password, damaged file.
+- **0H restore** then new PIN.
+
+### How to see it on the phone
+1. `npm start` (or press `r`), scan the QR code and unlock.
+2. **Profile:** tap the avatar on Home.
+   - Tap the pencil to add your name; Home's greeting changes.
+   - **Add role:** add a first role, then a promotion with a later start month. The first one moves to archived.
+   - Try the toggles, auto-lock, Change PIN (old PIN, new, confirm), and the theme switch.
+3. **Rules / Ignored / Categories:** from the SMS and Money groups.
+   - Add a rule, add "VK-PAYTMB" and "lottery".
+   - Move a category up, then edit or archive one.
+4. **Reports:** Home → **Export** (or Profile → Reports).
+   - Switch By month / By year / Custom range, untick accounts, tap the eye, flip CSV / PDF.
+   - **Download to phone:** pick or create a folder (e.g. Downloads/Thuttu) once.
+   - **Share:** pick any app, e.g. Files or Gmail drafts.
+5. **Backup:** Reports → **Export encrypted backup** → password twice → Create → Save to a folder.
+6. **Restore:** Reports → **Restore backup** → pick the file → password → tick → Restore and restart. Try a wrong password first: nothing changes.
+7. **2D reminder:** it shows on Home if you have entries and no backup yet. "Remind me in 7 days" hides it.
+
 ## Phase 10 hardening checklist (owner approved the goals, 2026-12-10)
 Goals: make copying slow and painful, and keep nothing valuable inside the app.
 Nothing here is built yet. Items marked (dep) need dependency approval at Phase 10.
@@ -502,7 +632,7 @@ Nothing here is built yet. Items marked (dep) need dependency approval at Phase 
 ## Known gaps
 - **Haptics:** the PIN-error vibration (0C) uses React Native's built-in `Vibration` (no new package). It is a short buzz, not a fine haptic tick.
 - **Animations in Jest:** Jest uses a small stand-in for Reanimated (`__tests__/mocks/reanimated.js`), because Reanimated 4.7 + Worklets 0.13 don't start under Jest. Animations are checked on the device, not in unit tests.
-- **Current career role:** it can only be closed, not edited (strict append-only trigger). If typo fixes on the current role are wanted, decide in Screen 7.
+- **Current career role:** it can only be closed, not edited (strict append-only trigger). Kept that way in Screen 7; say if typo fixes on the current role are wanted.
 - **Card due date:** always `due_day` of the month **after** the statement (brief §7.6), even when the due day is later than the statement day.
 - **`npm audit`** reports warnings in dev-only tooling packages. Not addressed; none of them ship in the app.
 

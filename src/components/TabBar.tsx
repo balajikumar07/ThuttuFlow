@@ -18,7 +18,8 @@ const TABS: readonly { key: TabKey; icon: IconName; label: string }[] = [
 ];
 
 export interface TabBarProps {
-  active: TabKey;
+  /** null: no tab highlighted (Profile). */
+  active: TabKey | null;
   onTab?: (key: TabKey) => void;
   onAdd?: () => void;
   /** Gallery only: draw in place instead of pinned to the bottom. */

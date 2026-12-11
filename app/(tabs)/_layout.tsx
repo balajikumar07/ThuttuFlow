@@ -19,6 +19,8 @@ import { useLockStore } from '@/state/lockStore';
 import { useTheme } from '@/theme';
 
 const TAB_KEYS: readonly TabKey[] = ['home', 'ledger', 'borrowed', 'accounts'];
+/** Screens inside the lock but without the tab bar (Profile keeps it, with no tab highlighted). */
+const NO_TAB_BAR = ['reports', 'change-pin', 'rules', 'ignored', 'categories'];
 
 export default function TabsLayout() {
   const t = useTheme();
@@ -58,10 +60,12 @@ export default function TabsLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: t.c.canvas }}>
       <Tabs
+        backBehavior="history"
         screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: t.c.canvas } }}
         tabBar={(p) => {
           const name = p.state.routes[p.state.index]?.name ?? 'home';
-          const active = (TAB_KEYS as readonly string[]).includes(name) ? (name as TabKey) : 'home';
+          if (NO_TAB_BAR.includes(name)) return null;
+          const active = (TAB_KEYS as readonly string[]).includes(name) ? (name as TabKey) : null;
           return (
             <TabBar
               active={active}
@@ -78,6 +82,12 @@ export default function TabsLayout() {
         <Tabs.Screen name="ledger" />
         <Tabs.Screen name="borrowed" />
         <Tabs.Screen name="accounts" />
+        <Tabs.Screen name="profile" />
+        <Tabs.Screen name="reports" />
+        <Tabs.Screen name="change-pin" />
+        <Tabs.Screen name="rules" />
+        <Tabs.Screen name="ignored" />
+        <Tabs.Screen name="categories" />
       </Tabs>
       {!locked ? <AddEntrySheet /> : null}
       {locked ? <LockScreen txCount={txCount} /> : null}

@@ -47,6 +47,7 @@ import { InfoBox } from '../InfoBox';
 import { Keypad, PinDots, type PinKey } from '../Keypad';
 import { StepPills } from '../StepPills';
 import { Tile } from '../Tile';
+import { RestoreSheet } from '../reports/RestoreSheet';
 import { LockHead } from './LockHead';
 
 const L = copy.lock;
@@ -81,6 +82,8 @@ export function LockScreen({ txCount }: LockScreenProps) {
   const [bio, setBio] = useState(false);
   const [stage, setStage] = useState<Stage>(settings.biometric_enabled ? 'bio' : 'pin');
   const prompted = useRef(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [fromRestore, setFromRestore] = useState(false);
 
   const runBio = useCallback(async () => {
     setAuthBusy(true);
@@ -160,6 +163,12 @@ export function LockScreen({ txCount }: LockScreenProps) {
         <NewPinStage
           onSaved={() => {
             writeLock(db, LOCK_CLEAR);
+            if (fromRestore) {
+              // Fresh data from the backup: reopen everything, then unlock with the new PIN.
+              useLockStore.setState({ locked: true });
+              restart();
+              return;
+            }
             setStage('done');
           }}
         />
@@ -167,7 +176,23 @@ export function LockScreen({ txCount }: LockScreenProps) {
       {stage === 'done' ? (
         <DoneStage count={txCount()} bioOn={settings.biometric_enabled} onOpen={unlock} />
       ) : null}
-      {stage === 'cant' ? <CantStage onBack={() => setStage('pin')} onErase={erase} /> : null}
+      {stage === 'cant' ? (
+        <CantStage
+          onBack={() => setStage('pin')}
+          onErase={erase}
+          onRestore={() => setRestoreOpen(true)}
+        />
+      ) : null}
+      <RestoreSheet
+        open={restoreOpen}
+        locked
+        onClose={() => setRestoreOpen(false)}
+        onRestored={() => {
+          setRestoreOpen(false);
+          setFromRestore(true);
+          setStage('newpin');
+        }}
+      />
     </View>
   );
 }
@@ -550,7 +575,15 @@ function DoneStage({
 }
 
 /* ---------- 0H ---------- */
-function CantStage({ onBack, onErase }: { onBack: () => void; onErase: () => void }) {
+function CantStage({
+  onBack,
+  onErase,
+  onRestore,
+}: {
+  onBack: () => void;
+  onErase: () => void;
+  onRestore: () => void;
+}) {
   const t = useTheme();
   const rows: {
     icon: IconName;
@@ -567,7 +600,7 @@ function CantStage({ onBack, onErase }: { onBack: () => void; onErase: () => voi
       sub: L.restoreSub,
       bg: 'brandSoft',
       fg: 'link',
-      onPress: () => Alert.alert(L.restore, L.restoreSoon),
+      onPress: onRestore,
     },
     {
       icon: 'keypad',

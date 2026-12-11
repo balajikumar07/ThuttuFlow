@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { FONT, RADIUS, useTheme } from '@/theme';
@@ -18,6 +18,8 @@ export interface InputProps extends Omit<TextInputProps, 'style'> {
   help?: string;
   /** Red error line; also turns the border red. */
   error?: string;
+  /** Extra control at the right end (e.g. show / hide password). */
+  right?: ReactNode;
   testID?: string;
 }
 
@@ -29,6 +31,7 @@ export function Input({
   counter,
   help,
   error,
+  right,
   testID,
   onFocus,
   onBlur,
@@ -72,6 +75,7 @@ export function Input({
           }}
           style={[styles.text, { color: t.c.ink }]}
         />
+        {right}
         {counter ? (
           <AppText variant="caption" color="muted">
             {counter}

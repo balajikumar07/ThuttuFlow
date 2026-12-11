@@ -21,7 +21,6 @@ import {
   Pattern,
   Segmented,
   Tile,
-  useToast,
   type IconName,
 } from '@/components';
 import { useCardInk, type CardArtKind } from '@/components/CardArt';
@@ -30,9 +29,11 @@ import { TxRow } from '@/components/tx/TxRow';
 import { copy } from '@/copy';
 import { useDb } from '@/db/DbProvider';
 import { activeBorrowings, listAccounts, loadRows, needsReviewCount } from '@/db/queries/ledger';
-import { getSettings } from '@/db/queries/settings';
+import { txAddedSince } from '@/db/queries/reports';
+import { getSettings, setSetting } from '@/db/queries/settings';
 import {
   cardCycle,
+  formatDate,
   formatDayMonth,
   formatTimeIST,
   greetingIST,
@@ -56,6 +57,12 @@ import {
 } from '@/domain/home';
 import { percentOf, spendingInsight } from '@/domain/insights';
 import { formatINR } from '@/domain/money';
+import {
+  backupNudge,
+  SNOOZE_DISMISS_DAYS,
+  SNOOZE_LATER_DAYS,
+  snoozeUntil,
+} from '@/domain/reports';
 import { useAccountsUi } from '@/state/accountsStore';
 import { useAddSheet } from '@/state/addSheetStore';
 import { useDataStore } from '@/state/dataStore';
@@ -79,7 +86,6 @@ export default function Home() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { db } = useDb();
-  const toast = useToast();
   const version = useDataStore((s) => s.version);
   const masked = useUiStore((s) => s.masked);
   const toggleMasked = useUiStore((s) => s.toggleMasked);
@@ -114,6 +120,8 @@ export default function Home() {
       review: needsReviewCount(db),
       borrowed: borrowedDue(activeBorrowings(db), monthRange(monthKeyOf(now)).end),
       recent: [...rows].sort((a, b) => b.occurredAt - a.occurredAt || b.id - a.id).slice(0, 5),
+      nudge: backupNudge(settings, txAddedSince(db, null), now),
+      sinceBackup: txAddedSince(db, settings.last_backup_ts),
     };
   }, [db, month, now, version]);
 
@@ -132,6 +140,12 @@ export default function Home() {
     router.navigate('/ledger');
   };
 
+  const bump = useDataStore((s) => s.bump);
+  const snooze = (days: number) => {
+    setSetting(db, 'backup_snooze_until', snoozeUntil(Date.now(), days));
+    bump();
+  };
+
   const quick: { icon: IconName; label: string; onPress: () => void; id: string }[] = [
     { id: 'extra', icon: 'plus', label: H.quick.extra, onPress: () => showAdd('inc') },
     {
@@ -141,7 +155,7 @@ export default function Home() {
       onPress: () => showAdd('exp', { cash: true }),
     },
     { id: 'borrowed', icon: 'hour', label: H.quick.borrowed, onPress: () => showAdd('bor') },
-    { id: 'export', icon: 'dl', label: H.quick.export, onPress: () => toast.show(H.exportSoon) },
+    { id: 'export', icon: 'dl', label: H.quick.export, onPress: () => router.push('/reports') },
   ];
 
   const activation = data.settings.activation_ts;
@@ -163,7 +177,8 @@ export default function Home() {
         <View style={styles.between}>
           <View style={styles.rowGap12}>
             <Pressable
-              onPress={() => toast.show(copy.tabs.soon)}
+              testID="home-avatar"
+              onPress={() => router.push('/profile')}
               onLongPress={__DEV__ ? () => router.push('/start') : undefined}
               accessibilityRole="button"
               accessibilityLabel={H.profile}
@@ -176,7 +191,7 @@ export default function Home() {
                 {H.greeting(greetingIST(now))}
               </AppText>
               <AppText variant="section" style={{ fontSize: 18 }}>
-                {H.you}
+                {data.settings.profile_name.trim() || H.you}
               </AppText>
             </View>
           </View>
@@ -308,6 +323,59 @@ export default function Home() {
             </Pressable>
           ))}
         </View>
+
+        {/* 2D backup reminder */}
+        {data.nudge.show ? (
+          <Card style={[styles.nudge, { borderColor: t.c.brand }]} testID="home-backup-nudge">
+            <Pressable
+              onPress={() => snooze(SNOOZE_DISMISS_DAYS)}
+              accessibilityRole="button"
+              accessibilityLabel={copy.backupNudge.dismiss}
+              style={styles.nudgeX}
+              testID="home-nudge-x"
+            >
+              <Icon name="x" size={18} color="muted" />
+            </Pressable>
+            <View style={[styles.rowGap12, { alignItems: 'flex-start', paddingRight: 28 }]}>
+              <Tile icon="key" size={40} iconSize={20} radius={12} />
+              <View style={[styles.flex1, { gap: 3 }]}>
+                <AppText weight="semibold">
+                  {data.nudge.days === null
+                    ? copy.backupNudge.never
+                    : copy.backupNudge.days(data.nudge.days)}
+                </AppText>
+                <AppText variant="caption" weight="regular" color="sub">
+                  {copy.backupNudge.body}
+                </AppText>
+              </View>
+            </View>
+            <View style={[styles.nudgeSince, { backgroundColor: t.c.subtle }]}>
+              <Icon name="list" size={14} color="sub" />
+              <AppText variant="caption" color="sub">
+                {copy.backupNudge.since(
+                  data.sinceBackup,
+                  data.settings.last_backup_ts === null ? null : formatDate(data.settings.last_backup_ts),
+                )}
+              </AppText>
+            </View>
+            <View style={styles.rowGap8}>
+              <Button
+                label={copy.backupNudge.go}
+                icon="key"
+                onPress={() => router.push('/reports')}
+                style={styles.flex1}
+                testID="home-nudge-go"
+              />
+              <Button
+                label={copy.backupNudge.later}
+                variant="secondary"
+                onPress={() => snooze(SNOOZE_LATER_DAYS)}
+                style={styles.flex1}
+                testID="home-nudge-later"
+              />
+            </View>
+          </Card>
+        ) : null}
 
         {/* Borrowed due */}
         <Pressable
@@ -704,6 +772,26 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: SCREEN_PAD, paddingBottom: 130 },
   row: { flexDirection: 'row', alignItems: 'center' },
   rowGap12: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowGap8: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nudge: { marginTop: 20, padding: 16, gap: 12, borderWidth: 1.5 },
+  nudgeX: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
+  nudgeSince: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   flex1: { flex: 1 },
   avatar: {

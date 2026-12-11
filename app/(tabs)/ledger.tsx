@@ -2,11 +2,12 @@
  * Screen 3: Ledger. One month at a time, oldest first by default, grouped by day.
  * In / Out leave transfers out. Search matches merchant, note, account, category or amount.
  */
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, SectionList, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Button, Card, Chip, Icon, Money, Tile, useToast } from '@/components';
+import { AppText, Button, Card, Chip, Icon, Money, Tile } from '@/components';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TxDetailSheet } from '@/components/tx/TxDetailSheet';
 import { TxRow } from '@/components/tx/TxRow';
@@ -38,7 +39,7 @@ export default function Ledger() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { db } = useDb();
-  const toast = useToast();
+
   const version = useDataStore((s) => s.version);
   const showAdd = useAddSheet((s) => s.show);
   const { month, filter, order, setMonth, setFilter, clear, toggleOrder } = useLedgerStore();
@@ -139,7 +140,8 @@ export default function Ledger() {
             </AppText>
           </Pressable>
           <Pressable
-            onPress={() => toast.show(G.exportSoon)}
+            onPress={() => router.push('/reports')}
+            testID="ledger-export"
             accessibilityRole="button"
             accessibilityLabel={G.export}
             style={styles.iconBtn}

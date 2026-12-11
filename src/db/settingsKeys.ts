@@ -28,6 +28,14 @@ export interface Settings {
   lock_fails: number;
   lock_level: number;
   lock_until: number | null;
+  /** Profile (Screen 7): the user's name. Only on this phone. */
+  profile_name: string;
+  /** Size in bytes of the last backup file (Screen 8). */
+  last_backup_size: number | null;
+  /** Home backup reminder hidden until this time ("Remind me in 7 days" or ✕). */
+  backup_snooze_until: number | null;
+  /** Folder the user picked for downloads (Android Storage Access Framework URI). */
+  export_dir_uri: string;
 }
 
 export type SettingKey = keyof Settings;
@@ -50,6 +58,10 @@ export const DEFAULT_SETTINGS: Settings = {
   lock_fails: 0,
   lock_level: 0,
   lock_until: null,
+  profile_name: '',
+  last_backup_size: null,
+  backup_snooze_until: null,
+  export_dir_uri: '',
 };
 
 export const ONBOARDING_STEPS = 4;
