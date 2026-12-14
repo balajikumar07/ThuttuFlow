@@ -34,8 +34,8 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 - **Expo Go mode uses a plain test database** (`thuttuflow-dev.db`, not encrypted). Only fake test data goes in it.
   - The mode is chosen in `src/db/dbMode.ts`.
   - The real app (APK) always uses the encrypted `thuttuflow.db`. If SQLCipher is missing it stops with an error; it never falls back to plain.
-- **SQLCipher is off in `app.json`** (`useSQLCipher: false`) until Phase 10. The encrypted-open code is kept and unit-tested.
-- **Native code from Phase 9b:** the SMS reader is a local module (`modules/thuttu-sms`). Expo Go still runs everything else (`npm start`); real SMS needs the dev APK (`npm run start:dev`). SQLCipher stays off until Phase 10.
+- **SQLCipher is on in `app.json`** (`useSQLCipher: true`, since 2026-12-14). It has no effect in Expo Go, which keeps its plain test database; every APK opens the encrypted one.
+- **Native code from Phase 9b:** the SMS reader is a local module (`modules/thuttu-sms`). Expo Go still runs everything else (`npm start`); real SMS needs the dev APK (`npm run start:dev`). SQLCipher is on from 2026-12-14 (see Phase 9b fix).
 - **The real APK is built at the end on Linux** (GitHub Actions or EAS), never on this PC.
 - **Source code:** private GitHub repo `balajikumar07/thuttuflow`.
 
@@ -119,7 +119,7 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
   - The Database check skips the file-header read in Expo Go (that read failed there).
 
 ### Not done yet
-- **Encrypted-on-device proof** ("plain sqlite3 can't read the file"): moved to Phase 10, because Expo Go can't run SQLCipher.
+- **Encrypted-on-device proof** ("plain sqlite3 can't read the file"): moved to Phase 10, because Expo Go can't run SQLCipher. (SQLCipher itself is on in APKs since 2026-12-14.)
 
 ### Decisions made in Phase 0 (beyond the brief)
 - **Extra packages:**
@@ -692,6 +692,12 @@ The owner asked for both screens in one step.
   - UPI tags on and off, and the UPI switch
   - the hook: catch-up on open, live signal → catch-up, listener removed on close
 - **Checks:** typecheck ✅, lint ✅, tests ✅ (23 suites, 393 tests), Android bundle export ✅. Autolinking finds `thuttu-sms` and `expo-dev-client`. **The Kotlin has not been compiled yet:** there is no Java or Android SDK on this PC. The first GitHub Actions run is the compile check.
+
+### Fix (2026-12-14): SQLCipher switched on
+- Every APK (not Expo Go) opens the encrypted database. With SQLCipher off, the first dev APK would have stopped on the "Database error" screen. The owner chose to switch it on now (option A) rather than give dev APKs a plain database.
+- `app.json`: `useSQLCipher: true`. The workflow checks the flag reached `android/gradle.properties`.
+- On first open the app makes a random 32-byte key, keeps it in the Android Keystore (SecureStore), and checks `PRAGMA cipher_version`; without SQLCipher it stops with an error and never falls back to a plain file.
+- Still to prove on the phone (Phase 10 checklist): a copied database file can't be read without the key.
 
 ### Differences from the brief
 - **No `pending_sms` queue.** The brief stored live SMS encrypted in `pending_sms` for later. Instead, the inbox itself is the queue: SMS that arrive while the app is closed are read by the next catch-up. No SMS text is ever written by the app, not even encrypted. The table stays in the schema, unused (removing it is a migration; ask first).

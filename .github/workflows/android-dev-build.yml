@@ -55,6 +55,9 @@ jobs:
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install --clean
 
+      - name: Check SQLCipher is on
+        run: grep -q '^expo.sqlite.useSQLCipher=true' android/gradle.properties
+
       - name: Build the debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon

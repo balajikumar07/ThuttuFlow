@@ -37,7 +37,7 @@
       [
         "expo-sqlite",
         {
-          "useSQLCipher": false
+          "useSQLCipher": true
         }
       ],
       "expo-secure-store",
