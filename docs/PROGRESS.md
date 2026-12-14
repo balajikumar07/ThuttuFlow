@@ -691,7 +691,7 @@ The owner asked for both screens in one step.
   - dropping old SMS from a misbehaving reader
   - UPI tags on and off, and the UPI switch
   - the hook: catch-up on open, live signal → catch-up, listener removed on close
-- **Checks:** typecheck ✅, lint ✅, tests ✅ (23 suites, 393 tests), Android bundle export ✅. Autolinking finds `thuttu-sms` and `expo-dev-client`. **The Kotlin has not been compiled yet:** there is no Java or Android SDK on this PC. The first GitHub Actions run is the compile check.
+- **Checks:** typecheck ✅, lint ✅, tests ✅ (23 suites, 393 tests), Android bundle export ✅. Autolinking finds `thuttu-sms` and `expo-dev-client`. **First APK built 2026-12-14** (GitHub Actions run 49287049540): the first two runs failed in the Gradle build (`catch (_: …)` in Kotlin, fixed). The run now posts any Gradle error as a public annotation, because full logs need a login.
 
 ### Fix (2026-12-14): SQLCipher switched on
 - Every APK (not Expo Go) opens the encrypted database. With SQLCipher off, the first dev APK would have stopped on the "Database error" screen. The owner chose to switch it on now (option A) rather than give dev APKs a plain database.
