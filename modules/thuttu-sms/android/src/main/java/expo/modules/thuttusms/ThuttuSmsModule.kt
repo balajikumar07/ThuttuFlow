@@ -153,7 +153,7 @@ class ThuttuSmsModule : Module() {
     receiver = null
     try {
       appContext.reactContext?.unregisterReceiver(r)
-    } catch (_: IllegalArgumentException) {
+    } catch (e: IllegalArgumentException) {
       // Already gone.
     }
   }
