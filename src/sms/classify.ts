@@ -139,7 +139,9 @@ export function classifySms(msg: SmsInput, ctx: SmsContext): Decision {
   // 5. Accounts by last 4 (in the order the text mentions them).
   const matched: SmsAccount[] = [];
   for (const d of p.digits) {
-    const acc = ctx.accounts.find((x) => digitsMatch(x.last4, d));
+    // Exact digits win over a tail match, so X123 never takes an SMS meant for 4123.
+    const acc =
+      ctx.accounts.find((x) => digitsMatch(x.last4, d, true)) ?? ctx.accounts.find((x) => digitsMatch(x.last4, d));
     if (acc && !matched.includes(acc)) matched.push(acc);
   }
   const firstBank = matched.find((x) => x.type === 'bank') ?? null;

@@ -122,6 +122,10 @@ describe('1C account drafts', () => {
   it('keeps only 4 digits, even if a full number is pasted', () => {
     expect(sanitizeLast4('5010 0012 3448 21')).toBe('5010');
     expect(sanitizeLast4('48a2-1')).toBe('4821');
+    // "X" + 3 digits, as a 3-digit bank's SMS shows it ("XX123", "*123" → "X123").
+    expect(sanitizeLast4('x123')).toBe('X123');
+    expect(sanitizeLast4('XX1234')).toBe('X123');
+    expect(sanitizeLast4('*123')).toBe('X123');
     expect(sanitizeLimit('₹50,000.5.0')).toBe('50000.50');
   });
 

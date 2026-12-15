@@ -17,6 +17,7 @@ import { useDb } from '@/db/DbProvider';
 import { saveOnboardingAccounts } from '@/db/queries/onboarding';
 import { getSettings, setSetting } from '@/db/queries/settings';
 import {
+  LAST4_KEYBOARD,
   NICKNAME_MAX,
   newDraft,
   nextDraftKey,
@@ -186,7 +187,9 @@ function AccountForm({
         label={A.last4}
         prefix="•••• "
         counter={`${d.last4.length}/4`}
-        keyboardType="number-pad"
+        keyboardType={LAST4_KEYBOARD}
+        autoCapitalize="characters"
+        autoCorrect={false}
         maxLength={4}
         value={d.last4}
         onChangeText={(v) => onChange({ last4: sanitizeLast4(v) })}

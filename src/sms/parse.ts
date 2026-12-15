@@ -115,10 +115,17 @@ export function findDigits(body: string): string[] {
   return out;
 }
 
-/** "1123" (saved last 4) matches SMS digits "1123" or, for 3-digit banks, "123". */
-export function digitsMatch(last4: string | null, d: string): boolean {
+/**
+ * Saved digits vs. digits in an SMS. Saved "4123" matches "4123", or "123" from a 3-digit
+ * bank. Saved "X123" (the user only knows 3) matches "123", or a 4-digit "…123".
+ * `exact`: only the same digits ("4123" = "4123", "X123" = "123"); classify tries exact first.
+ */
+export function digitsMatch(last4: string | null, d: string, exact = false): boolean {
   if (!last4) return false;
-  return d.length === 4 ? last4 === d : d.length === 3 && last4.endsWith(d);
+  const saved = last4.startsWith('X') ? last4.slice(1) : last4;
+  if (saved === d) return true;
+  if (exact) return false;
+  return saved.length === 4 ? d.length === 3 && saved.endsWith(d) : d.length === 4 && d.endsWith(saved);
 }
 
 export function findMode(body: string): SmsMode | null {

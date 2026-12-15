@@ -2,7 +2,7 @@
  * Screen 6 rules: bank flows, card utilisation, monthly limits (brief §7.6–7.7), the 6B
  * account form and the 6C bill payment. Pure functions.
  */
-import { NICKNAME_MAX, sanitizeLast4 } from './accountDraft';
+import { isValidLast4, NICKNAME_MAX, sanitizeLast4 } from './accountDraft';
 import type { LedgerRow } from './ledger';
 import { parseAmountInput, type Paise } from './money';
 
@@ -156,10 +156,10 @@ export function validateAccountForm(
   const errors: AccountFormErrors = {};
   const nickname = f.nickname.trim().slice(0, NICKNAME_MAX);
   // A full number (more than 4 digits) is refused, never cut down and kept.
-  const digits = f.last4.replace(/\D/g, '');
-  const last4 = digits.length === 4 ? sanitizeLast4(digits) : '';
+  const typed = f.last4.trim().toUpperCase();
+  const last4 = isValidLast4(typed) ? sanitizeLast4(typed) : '';
   if (!nickname) errors.nickname = true;
-  if (last4.length !== 4) errors.last4 = true;
+  if (!last4) errors.last4 = true;
   let creditLimit: Paise | null = null;
   const card = f.type === 'card';
   if (card) {

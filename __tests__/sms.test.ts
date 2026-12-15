@@ -130,6 +130,11 @@ describe('reader pieces', () => {
     expect(digitsMatch('4123', '412')).toBe(false);
     expect(digitsMatch('4123', '5123')).toBe(false);
     expect(digitsMatch(null, '123')).toBe(false);
+    // Saved "X123" (only 3 digits known).
+    expect(digitsMatch('X123', '123')).toBe(true);
+    expect(digitsMatch('X123', '4123')).toBe(true);
+    expect(digitsMatch('X123', '4123', true)).toBe(false);
+    expect(digitsMatch('X123', '1234')).toBe(false);
   });
 
   it('reads the date and time written in the SMS', () => {
@@ -267,6 +272,16 @@ describe('ingest into the DB', () => {
     // No digits and no account keyword: can't tell which account, so skipped too.
     expect(ingestSms(db, { sender: 'AD-HDFCBK', body: 'Rs 300.00 debited to VPA kirana.store@okaxis on 11-12-26', receivedAt: RECEIVED }, 1)).toMatchObject({ status: 'skipped', reason: 'unknown_account' });
     expect(loadRows(db, { start: 0, end: IST(2027, 1, 1) })).toHaveLength(0);
+  });
+
+  it('matches an ICICI account saved as X + 3 digits, and exact digits win', () => {
+    const icici = db.insert(schema.accounts).values({ type: 'bank', nickname: 'ICICI', last4: 'X888', createdAt: 1 }).returning({ id: schema.accounts.id }).get().id;
+    const other = db.insert(schema.accounts).values({ type: 'bank', nickname: 'Other', last4: '4888', createdAt: 1 }).returning({ id: schema.accounts.id }).get().id;
+    const a = classifySms({ sender: 'JD-ICICIB-S', body: 'ICICI Bank Account XX888 credited:Rs. 1.00 on 15-Dec-26. Info UPI-634500002222.', receivedAt: RECEIVED }, loadSmsContext(db));
+    expect(a.action === 'save' && a.plan.accountId).toBe(icici);
+    // A 4-digit "…4888" belongs to the account saved as 4888, not to X888.
+    const b = classifySms({ sender: 'AD-HDFCBK', body: 'Rs 5.00 debited from A/c XX4888 on 15-12-26 to VPA shop@okaxis (UPI Ref No 634500003333)', receivedAt: RECEIVED }, loadSmsContext(db));
+    expect(b.action === 'save' && b.plan.accountId).toBe(other);
   });
 
   it('reads City Union Bank SMS for an added account, and by its keyword', () => {

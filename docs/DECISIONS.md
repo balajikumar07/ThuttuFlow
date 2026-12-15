@@ -71,6 +71,7 @@ I've filled in sensible defaults. Change any line you disagree with, and replace
 | Item | Value |
 |---|---|
 | Banks to support first | HDFC, SBI, ICICI, Axis, Kotak (default from the brief, used in Phase 9a on 2026-12-11), plus City Union Bank (owner, 2026-12-15). Any other bank works through the account's "SMS sender keyword". |
+| Account digits | 4 digits, or "X" + 3 digits when the bank's SMS shows only 3 (ICICI). Never a guessed digit (owner, 2026-12-15). |
 | SMS for an account not added in Accounts | **Skipped**, not saved (owner, 2026-12-15). Was: saved with "Needs review". Reason: a transfer to your own un-added account counted as spending on one side and income on the other. |
 | Credit cards to support first | The same banks’ cards: HDFC, SBI Card, ICICI, Axis, Kotak (default, owner may change) |
 | Sample SMS for testing | 66 fake samples written from public formats in `src/sms/fixtures/samples.ts`. Still wanted: 3–5 of the owner’s real messages per bank, **with names, account digits and reference numbers replaced by fake ones** |

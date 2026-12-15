@@ -2,6 +2,8 @@
  * Onboarding 1C account drafts: what the user types before it is saved.
  * Hard rule: only the last 4 digits are ever kept, never a full account or card number.
  */
+import { Platform } from 'react-native';
+
 import { parseAmountInput, type Paise } from './money';
 
 export type DraftType = 'bank' | 'card';
@@ -32,9 +34,27 @@ export function nextDraftKey(drafts: readonly AccountDraft[]): string {
   return `d${max + 1}`;
 }
 
-/** Keeps digits only, at most 4. Pasting a full number keeps nothing past the 4th digit. */
+/**
+ * The account's last digits as the bank's SMS shows them: 4 digits ("4821"), or "X" and 3
+ * digits ("X123") for banks whose SMS show only 3 (ICICI). Nothing past that is kept, so a
+ * pasted full number never survives.
+ */
 export function sanitizeLast4(input: string): string {
-  return input.replace(/\D/g, '').slice(0, 4);
+  const s = input.toUpperCase().replace(/\*/g, 'X').replace(/[^0-9X]/g, '');
+  if (s.startsWith('X')) return `X${s.replace(/\D/g, '').slice(0, 3)}`;
+  return s.replace(/\D/g, '').slice(0, 4);
+}
+
+/**
+ * Digits and letters, so "X" can be typed. On Android "visible-password" is the plain
+ * keyboard with a number row and no suggestions (nothing typed is learned by the keyboard).
+ */
+export const LAST4_KEYBOARD = Platform.OS === 'android' ? 'visible-password' : 'default';
+
+export const LAST4_RE = /^(?:\d{4}|X\d{3})$/;
+
+export function isValidLast4(v: string): boolean {
+  return LAST4_RE.test(v);
 }
 
 /** Digits and one dot, for the limit field. */
@@ -68,7 +88,7 @@ export function validateDraft(
   const errors: DraftErrors = {};
   const nickname = d.nickname.trim().slice(0, NICKNAME_MAX);
   if (!nickname) errors.nickname = 'required';
-  if (!/^\d{4}$/.test(d.last4)) errors.last4 = 'last4';
+  if (!isValidLast4(d.last4)) errors.last4 = 'last4';
 
   let creditLimit: Paise | null = null;
   let statementDay: number | null = null;

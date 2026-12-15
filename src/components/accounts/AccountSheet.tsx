@@ -8,7 +8,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { copy } from '@/copy';
 import { useDb } from '@/db/DbProvider';
 import { archiveAccount, saveAccount } from '@/db/queries/accounts';
-import { ordinal, sanitizeLast4, sanitizeLimit, NICKNAME_MAX } from '@/domain/accountDraft';
+import { LAST4_KEYBOARD, ordinal, sanitizeLast4, sanitizeLimit, NICKNAME_MAX } from '@/domain/accountDraft';
 import {
   BANK_NAME_MAX,
   sanitizeKeyword,
@@ -252,7 +252,9 @@ export function AccountBody({
           prefix="••••"
           value={f.last4}
           onChangeText={(v) => set({ last4: sanitizeLast4(v) })}
-          keyboardType="number-pad"
+          keyboardType={LAST4_KEYBOARD}
+          autoCapitalize="characters"
+          autoCorrect={false}
           maxLength={4}
           counter={`${f.last4.length}/4`}
           autoComplete="off"

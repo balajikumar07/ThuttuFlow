@@ -39,7 +39,7 @@ export const accounts = sqliteTable(
     check('accounts_type_ck', sql`${t.type} IN ('bank','card','cash')`),
     check(
       'accounts_last4_ck',
-      sql`(${t.type} = 'cash' AND ${t.last4} IS NULL) OR (${t.type} <> 'cash' AND ${t.last4} IS NOT NULL AND ${t.last4} GLOB '[0-9][0-9][0-9][0-9]')`,
+      sql`(${t.type} = 'cash' AND ${t.last4} IS NULL) OR (${t.type} <> 'cash' AND ${t.last4} IS NOT NULL AND (${t.last4} GLOB '[0-9][0-9][0-9][0-9]' OR ${t.last4} GLOB 'X[0-9][0-9][0-9]'))`,
     ),
     check('accounts_limit_ck', sql`${t.creditLimit} IS NULL OR ${t.creditLimit} >= 0`),
     check('accounts_stmt_ck', sql`${t.statementDay} IS NULL OR ${t.statementDay} BETWEEN 1 AND 31`),

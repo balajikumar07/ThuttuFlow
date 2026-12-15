@@ -56,6 +56,34 @@ describe('migrations', () => {
     );
   });
 
+  it('0002 upgrades an existing phone: accounts rebuilt inside one transaction, links kept', () => {
+    // As drizzle runs it on the phone: foreign keys on, each migration inside BEGIN … COMMIT.
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = ON');
+    const run = (tag: string) => {
+      const text = readFileSync(join(__dirname, '../src/db/migrations', `${tag}.sql`), 'utf8');
+      db.exec('BEGIN');
+      for (const stmt of text.split('--> statement-breakpoint')) if (stmt.trim()) db.exec(stmt);
+      db.exec('COMMIT');
+    };
+    run('0000_init');
+    run('0001_roles_append_only');
+    db.exec(`INSERT INTO accounts (id, type, nickname, last4, created_at) VALUES (7, 'bank', 'CUB', '4821', 1)`);
+    db.exec(
+      `INSERT INTO transactions (kind, amount, occurred_at, account_id, source, created_at, updated_at) VALUES ('expense', 100, 1, 7, 'sms', 1, 1)`,
+    );
+    run('0002_accounts_last3');
+    expect(db.prepare('SELECT id, nickname, last4 FROM accounts').all()).toEqual([{ id: 7, nickname: 'CUB', last4: '4821' }]);
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+    expect(db.prepare('SELECT account_id FROM transactions').get()).toEqual({ account_id: 7 });
+    // The new rule works, the old ones still hold, and the links are still enforced.
+    db.exec(`INSERT INTO accounts (type, nickname, last4, created_at) VALUES ('bank', 'ICICI', 'X123', 1)`);
+    expect(() => db.exec(`INSERT INTO accounts (type, nickname, last4, created_at) VALUES ('bank', 'B', '123', 1)`)).toThrow(/CHECK/);
+    expect(() =>
+      db.exec(`INSERT INTO transactions (kind, amount, occurred_at, account_id, source, created_at, updated_at) VALUES ('expense', 1, 1, 999, 'sms', 1, 1)`),
+    ).toThrow(/FOREIGN KEY/);
+  });
+
   describe('accounts', () => {
     const add = (db: DatabaseSync, type: string, last4: string | null) =>
       db
@@ -69,7 +97,13 @@ describe('migrations', () => {
       expect(() => add(db, 'cash', null)).not.toThrow();
     });
 
-    it.each([['12345'], ['123'], ['12a4'], ['50100012344821']])(
+    it('accepts X + 3 digits for banks whose SMS show only 3 (ICICI)', () => {
+      const db = migratedDb();
+      expect(() => add(db, 'bank', 'X123')).not.toThrow();
+      expect(() => add(db, 'card', 'X901')).not.toThrow();
+    });
+
+    it.each([['12345'], ['123'], ['12a4'], ['50100012344821'], ['XX12'], ['X12'], ['x123'], ['X1234']])(
       'rejects last4 = %s (never store full numbers)',
       (v) => {
         expect(() => add(migratedDb(), 'bank', v)).toThrow(/CHECK/);

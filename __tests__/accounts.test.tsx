@@ -192,6 +192,10 @@ describe('Screen 6 rules', () => {
       ok: false,
       errors: { last4: true },
     });
+    // Banks whose SMS show only 3 digits: "X" + 3, typed as the SMS shows it.
+    const x = validateAccountForm(form({ last4: 'x123' }));
+    expect(x.ok && x.value.last4).toBe('X123');
+    expect(validateAccountForm(form({ last4: 'X12' })).ok).toBe(false);
     expect(validateAccountForm(form({ nickname: ' ' }))).toEqual({
       ok: false,
       errors: { nickname: true },
@@ -340,7 +344,7 @@ describe('Screen 6 UI', () => {
     const onClose = jest.fn();
     await render(wrap(<AccountBody account={null} defaultType="card" onClose={onClose} />));
     await fireEvent.press(screen.getByTestId('acct-save'));
-    expect(screen.getByText('Enter exactly 4 digits to save')).toBeTruthy();
+    expect(screen.getByText('Enter 4 digits, or X and 3 digits, to save')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('acct-nickname'), 'Coral Card');
     await fireEvent.changeText(screen.getByTestId('acct-last4'), '4111 1111 1111 9012');
     expect(screen.getByTestId('acct-last4').props.value).toBe('4111');
