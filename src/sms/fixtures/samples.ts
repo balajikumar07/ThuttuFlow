@@ -22,12 +22,11 @@ export interface SampleExpect {
   mode?: string | null;
   ref?: string | null;
   review?: boolean;
-  unknown?: string | null;
 }
 
 export interface Sample {
   id: string;
-  bank: 'HDFC' | 'SBI' | 'ICICI' | 'AXIS' | 'KOTAK' | 'OTHER';
+  bank: 'HDFC' | 'SBI' | 'ICICI' | 'AXIS' | 'KOTAK' | 'CUB' | 'OTHER';
   sender: string;
   body: string;
   expect: SampleExpect | { skip: SkipReason };
@@ -124,7 +123,7 @@ export const SAMPLES: readonly Sample[] = [
     bank: 'HDFC',
     sender: 'AD-HDFCBK',
     body: 'Rs 300.00 debited from A/c XX9999 on 11-12-26 to VPA kirana.store@okaxis (UPI Ref No 634509998887)',
-    expect: { kind: 'expense', amount: 30_000, account: null, unknown: '9999', merchant: 'kirana.store@okaxis', review: true },
+    expect: { skip: 'unknown_account' },
   },
   {
     id: 'hdfc2-sms-off',

@@ -637,7 +637,7 @@ The owner asked for both screens in one step.
 
 ### Not done yet / known gaps
 - **Real SMS formats:** the samples are written from public formats, not the owner's real messages. Some real wordings will parse poorly until real (anonymised) samples are added. Unsure rows go to "Needs review" rather than being dropped.
-- **Unknown account:** shown as a note "Account ••1234 isn't added yet" (there is no column for it; adding one needs a DB migration). There is no "Add this account" shortcut yet.
+- **Unknown account:** was shown as a note "Account ••1234 isn't added yet". Since 2026-12-15 such SMS are skipped instead (see Phase 9b).
 - **Reading the inbox and live SMS:** built in Phase 9b (see below).
 - **UPI app tagging** from GPay / PhonePe / Paytm notifications: built in Phase 9b.
 - **"Skipped this week" counts** on 7I: need the 9b reader to count skipped SMS.
@@ -698,6 +698,18 @@ The owner asked for both screens in one step.
 - `app.json`: `useSQLCipher: true`. The workflow checks the flag reached `android/gradle.properties`.
 - On first open the app makes a random 32-byte key, keeps it in the Android Keystore (SecureStore), and checks `PRAGMA cipher_version`; without SQLCipher it stops with an error and never falls back to a plain file.
 - Still to prove on the phone (Phase 10 checklist): a copied database file can't be read without the key.
+
+### Changes after the first phone test (2026-12-15)
+- **The phone test worked:** a real ICICI credit SMS was read and shown on Home.
+- **Two problems seen:** a ₹1 self-transfer CUB → ICICI showed as ₹1 income, and the CUB debit was missed.
+  - CUB wasn't a known bank, so its SMS were never read.
+  - The ICICI account wasn't added, but its credit was saved anyway (the old "unknown account" rule).
+- **Fixes (owner approved):**
+  - **SMS for accounts not added in Accounts are now skipped** (reason "unknown_account"), and so are SMS that name no account and match no account keyword. The "Account ••1234 isn't added yet" note is gone. DECISIONS.md updated.
+  - **City Union Bank added** (headers CUBANK, CUBLTD, CUBSMS: a guess until the owner confirms the real sender name).
+  - Tests: skipped credit into an un-added account, skipped SMS with no account, CUB debit saved on the added CUB account.
+- JavaScript only: no new APK needed. Restart `npm run start:dev` and reload the app.
+- **Still true:** a transfer to your own bank that isn't added shows as spending on the added side. Add both accounts and it becomes a self-transfer.
 
 ### Differences from the brief
 - **No `pending_sms` queue.** The brief stored live SMS encrypted in `pending_sms` for later. Instead, the inbox itself is the queue: SMS that arrive while the app is closed are read by the next catch-up. No SMS text is ever written by the app, not even encrypted. The table stays in the schema, unused (removing it is a migration; ask first).

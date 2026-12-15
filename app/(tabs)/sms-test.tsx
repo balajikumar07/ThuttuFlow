@@ -86,14 +86,13 @@ export default function SmsTest() {
         ? S.kinds.self_transfer
         : S.kinds[plan.kind]
     : '';
-  const account = (id: number | null, unknown: string | null) =>
-    id !== null ? (names.accounts.get(id) ?? S.none) : unknown ? S.unknownAccount(unknown) : S.noAccount;
+  const account = (id: number | null) => (id !== null ? (names.accounts.get(id) ?? S.none) : S.noAccount);
 
   const rows: [string, string][] = plan
     ? [
         [S.fields.type, kindLabel],
-        [S.fields.account, account(plan.accountId, plan.unknownLast4)],
-        ...(plan.toAccountId !== null ? [[S.fields.to, account(plan.toAccountId, null)] as [string, string]] : []),
+        [S.fields.account, account(plan.accountId)],
+        ...(plan.toAccountId !== null ? [[S.fields.to, account(plan.toAccountId)] as [string, string]] : []),
         [S.fields.category, plan.categoryId !== null ? (names.categories.get(plan.categoryId) ?? S.none) : S.none],
         [S.fields.merchant, plan.merchant ?? S.none],
         [S.fields.mode, plan.mode ?? S.none],

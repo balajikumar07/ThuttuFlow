@@ -45,7 +45,8 @@ export type SkipReason =
   | 'not_bank'
   | 'ignored_sender'
   | 'ignored_keyword'
-  | 'account_off';
+  | 'account_off'
+  | 'unknown_account';
 
 export interface SmsTxPlan {
   kind: 'expense' | 'income' | 'transfer';
@@ -60,8 +61,6 @@ export interface SmsTxPlan {
   /** Only for UPI payments, when UPI tagging found the app. */
   upiApp: string | null;
   ref: string | null;
-  /** Account digits that matched no saved account ("Unknown •••• 1234"). */
-  unknownLast4: string | null;
   needsReview: boolean;
   dedupeKey: string;
 }
@@ -165,7 +164,10 @@ export function classifySms(msg: SmsInput, ctx: SmsContext): Decision {
     if (kw.length === 1) source = kw[0]!;
   }
   if (source && !source.smsTracking) return { action: 'skip', reason: 'account_off' };
-  const unknownLast4 = source || isBill ? null : (p.digits[0] ?? null);
+  // Only accounts the user added are tracked (owner, 2026-12-15). Saving the others would
+  // count money twice: a transfer to your own un-added account would show as spending on
+  // one side and income on the other.
+  if (!source && !isBill) return { action: 'skip', reason: 'unknown_account' };
 
   const at = occurredAt(p.bodyTime, msg.receivedAt);
   const base = {
@@ -176,8 +178,7 @@ export function classifySms(msg: SmsInput, ctx: SmsContext): Decision {
     mode: p.mode,
     upiApp: p.mode === 'UPI' ? (msg.upiApp ?? null) : null,
     ref: p.ref,
-    unknownLast4,
-    dedupeKey: dedupeKey(p, (source ?? firstCard)?.last4 ?? unknownLast4, at),
+    dedupeKey: dedupeKey(p, (source ?? firstCard)?.last4 ?? null, at),
   };
 
   // 6. Classify.

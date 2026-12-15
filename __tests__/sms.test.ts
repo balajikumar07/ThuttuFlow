@@ -94,7 +94,6 @@ describe('sample SMS (fake, bank formats)', () => {
     if (e.mode !== undefined) expect(p.mode).toBe(e.mode);
     if (e.ref !== undefined) expect(p.ref).toBe(e.ref);
     if (e.review !== undefined) expect(p.needsReview).toBe(e.review);
-    if (e.unknown !== undefined) expect(p.unknownLast4).toBe(e.unknown);
   });
 });
 
@@ -254,12 +253,22 @@ describe('ingest into the DB', () => {
     expect(db.select().from(schema.transactions).where(eq(schema.transactions.source, 'sms')).all()).toHaveLength(1);
   });
 
-  it('marks unknown accounts for review with only the last 4 digits', () => {
-    ingestSms(db, { sender: 'AD-HDFCBK', body: 'Rs 300.00 debited from A/c XX9999 on 11-12-26 to VPA kirana.store@okaxis', receivedAt: RECEIVED }, 1);
-    const r = loadRows(db, { start: 0, end: IST(2027, 1, 1) })[0]!;
-    expect(r.account).toBeNull();
-    expect(r.needsReview).toBe(true);
-    expect(r.note).toBe('Account ••9999 isn’t added yet');
+  it('skips SMS for accounts that are not added (owner rule, 2026-12-15)', () => {
+    // Credit into an un-added ICICI account: not income.
+    const r = ingestSms(db, { sender: 'AD-ICICIB', body: 'ICICI Bank Acct XX5678 credited with Rs 1.00 on 15-Dec-26; UPI:634512340000 from CUB', receivedAt: RECEIVED }, 1);
+    expect(r).toEqual({ status: 'skipped', reason: 'unknown_account' });
+    // No digits and no account keyword: can't tell which account, so skipped too.
+    expect(ingestSms(db, { sender: 'AD-HDFCBK', body: 'Rs 300.00 debited to VPA kirana.store@okaxis on 11-12-26', receivedAt: RECEIVED }, 1)).toMatchObject({ status: 'skipped', reason: 'unknown_account' });
+    expect(loadRows(db, { start: 0, end: IST(2027, 1, 1) })).toHaveLength(0);
+  });
+
+  it('reads City Union Bank SMS for an added account, and by its keyword', () => {
+    expect(bankOfSender('AX-CUBANK-S')).toBe('CUB');
+    const cub = db.insert(schema.accounts).values({ type: 'bank', nickname: 'CUB', last4: '6543', createdAt: 1 }).returning({ id: schema.accounts.id }).get().id;
+    const r = ingestSms(db, { sender: 'AX-CUBANK-S', body: 'Your a/c no. XXXXXX6543 is debited for Rs.1.00 on 15-12-2026 and credited to a/c no. XXXXXX5678 (UPI Ref no 634500001111)', receivedAt: RECEIVED }, 1);
+    expect(r.status).toBe('saved');
+    expect(loadRows(db, { start: 0, end: IST(2027, 1, 1) })[0]).toMatchObject({ kind: 'expense', amount: 100 });
+    expect(loadRows(db, { start: 0, end: IST(2027, 1, 1) })[0]!.account?.id).toBe(cub);
   });
 
   it('runs a catch-up batch and moves the checkpoint forward', () => {

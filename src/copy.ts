@@ -1111,7 +1111,6 @@ export const copy = {
     yes: 'Yes',
     no: 'No',
     none: '—',
-    unknownAccount: (d: string) => `Unknown •••• ${d}`,
     noAccount: 'Not found in the SMS',
     kinds: {
       expense: 'Debit · spending',
@@ -1140,6 +1139,7 @@ export const copy = {
       ignored_sender: 'This sender is on your ignored list',
       ignored_keyword: 'It contains one of your spam keywords',
       account_off: 'SMS tracking is off for this account',
+      unknown_account: 'No account in Accounts has these last 4 digits · add it to track it',
     },
   },
   tabs: {
