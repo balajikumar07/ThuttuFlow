@@ -205,6 +205,20 @@ export const SAMPLES: readonly Sample[] = [
   },
   /* ---------------- ICICI ---------------- */
   {
+    id: 'icici-salary-3digit',
+    bank: 'ICICI',
+    sender: 'JD-ICICIB-S',
+    body: 'ICICI Bank Account XX122 credited:Rs. 85,000.00 on 01-Dec-26. Info NEFT-SALARY-ACME TECH PVT LTD. Available Balance is Rs. 1,02,340.00.',
+    expect: { kind: 'income', amount: 8_500_000, account: '1122', category: 'salary' },
+  },
+  {
+    id: 'icici-upi-3digit',
+    bank: 'ICICI',
+    sender: 'JD-ICICIT',
+    body: 'ICICI Bank Acct XX122 debited for Rs 1.00 on 15-Dec-26; CUB credited. UPI:634512340000. Call 18002662 for dispute. SMS BLOCK 122 to 9215676766.',
+    expect: { kind: 'expense', amount: 100, account: '1122', mode: 'UPI', ref: '634512340000' },
+  },
+  {
     id: 'icici-upi-debit',
     bank: 'ICICI',
     sender: 'JD-ICICIT',

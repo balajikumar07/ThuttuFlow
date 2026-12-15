@@ -19,7 +19,7 @@ import { istStartOfDay } from '@/domain/dates';
 import { bankOfSender, isCardSender, matchesKeyword, normalizeSender } from '@/sms/banks';
 import { classifySms, dedupeKey, occurredAt, ruleCategory, type SmsAccount, type SmsContext } from '@/sms/classify';
 import { SAMPLES } from '@/sms/fixtures/samples';
-import { findAmount, findBodyTime, findDigits, findDirection, junkReason, toPaise } from '@/sms/parse';
+import { digitsMatch, findAmount, findBodyTime, findDigits, findDirection, junkReason, toPaise } from '@/sms/parse';
 
 import { createTestSqlite } from './helpers/nodeExpoSqlite';
 
@@ -123,6 +123,13 @@ describe('reader pieces', () => {
 
   it('keeps only masked 4-digit groups, never phone numbers', () => {
     expect(findDigits('A/c XX4821 to A/c *0417, call 18002586161, card ending 9012')).toEqual(['4821', '0417', '9012']);
+    // ICICI: 3 digits after the mask; plain 3-digit numbers are not account digits.
+    expect(findDigits('ICICI Bank Acct XX123 credited; SMS BLOCK 123 to 9215676766, OTP 456')).toEqual(['123']);
+    expect(digitsMatch('4123', '123')).toBe(true);
+    expect(digitsMatch('4123', '4123')).toBe(true);
+    expect(digitsMatch('4123', '412')).toBe(false);
+    expect(digitsMatch('4123', '5123')).toBe(false);
+    expect(digitsMatch(null, '123')).toBe(false);
   });
 
   it('reads the date and time written in the SMS', () => {

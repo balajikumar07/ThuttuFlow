@@ -6,7 +6,7 @@ import { dayKeyOf } from '@/domain/dates';
 import type { Paise } from '@/domain/money';
 
 import { bankOfSender, isCardSender, matchesKeyword, normalizeSender } from './banks';
-import { parseSms, type BodyTime, type JunkReason, type ParsedSms, type SmsMode } from './parse';
+import { digitsMatch, parseSms, type BodyTime, type JunkReason, type ParsedSms, type SmsMode } from './parse';
 
 export interface SmsInput {
   sender: string;
@@ -139,7 +139,7 @@ export function classifySms(msg: SmsInput, ctx: SmsContext): Decision {
   // 5. Accounts by last 4 (in the order the text mentions them).
   const matched: SmsAccount[] = [];
   for (const d of p.digits) {
-    const acc = ctx.accounts.find((x) => x.last4 === d);
+    const acc = ctx.accounts.find((x) => digitsMatch(x.last4, d));
     if (acc && !matched.includes(acc)) matched.push(acc);
   }
   const firstBank = matched.find((x) => x.type === 'bank') ?? null;

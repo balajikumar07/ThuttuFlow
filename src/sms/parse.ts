@@ -99,13 +99,26 @@ export function findDirection(body: string): Direction | null {
 
 const MASKED = /(?:[x*•.]{2,}|\bending(?:\s+with)?\s*|\bno\.?\s*[x*]*|a\/c\s*(?:no\.?)?\s*[x*]*|\bac\s*[x*]*|card\s*(?:no\.?)?\s*[x*]*)\s*-?\s*(\d{4})\b/gi;
 
+/** ICICI writes only 3 digits after the mask ("Acct XX123"). Only after an x / * run. */
+const MASKED3 = /[x*•]{2,}\s*-?\s*(\d{3})\b/gi;
+
+/**
+ * Masked account / card digits in the order the SMS mentions them: 4 digits, or 3 after a
+ * mask (ICICI). A 3-digit group matches an account whose last 4 end with it.
+ */
 export function findDigits(body: string): string[] {
+  const found: { at: number; d: string }[] = [];
+  for (const m of body.matchAll(MASKED)) found.push({ at: m.index ?? 0, d: m[1]! });
+  for (const m of body.matchAll(MASKED3)) found.push({ at: m.index ?? 0, d: m[1]! });
   const out: string[] = [];
-  for (const m of body.matchAll(MASKED)) {
-    const d = m[1]!;
-    if (!out.includes(d)) out.push(d);
-  }
+  for (const { d } of found.sort((a, b) => a.at - b.at)) if (!out.includes(d)) out.push(d);
   return out;
+}
+
+/** "1123" (saved last 4) matches SMS digits "1123" or, for 3-digit banks, "123". */
+export function digitsMatch(last4: string | null, d: string): boolean {
+  if (!last4) return false;
+  return d.length === 4 ? last4 === d : d.length === 3 && last4.endsWith(d);
 }
 
 export function findMode(body: string): SmsMode | null {

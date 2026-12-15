@@ -709,6 +709,7 @@ The owner asked for both screens in one step.
   - **City Union Bank added** (headers CUBANK, CUBLTD, CUBSMS: a guess until the owner confirms the real sender name).
   - Tests: skipped credit into an un-added account, skipped SMS with no account, CUB debit saved on the added CUB account.
 - JavaScript only: no new APK needed. Restart `npm run start:dev` and reload the app.
+- **3-digit banks (ICICI):** ICICI SMS show only 3 digits ("Acct XX123"). Accounts still save the real last 4 (the database requires 4; no migration), and a 3-digit group in an SMS matches an account whose last 4 end with it. Only 3 digits right after an x / * mask count, so "SMS BLOCK 123" or an OTP never match. The field hint now says so. Two ICICI 3-digit samples added (68 samples).
 - **Still true:** a transfer to your own bank that isn't added shows as spending on the added side. Add both accounts and it becomes a self-transfer.
 
 ### Differences from the brief

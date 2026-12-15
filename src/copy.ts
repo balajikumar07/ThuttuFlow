@@ -26,7 +26,7 @@ export const copy = {
     maskedA11y: 'Amount hidden',
   },
   input: {
-    lastFourHelp: 'Never enter full account or card numbers',
+    lastFourHelp: 'Never enter full account or card numbers. If your bank SMS shows only 3 digits, still enter the last 4.',
   },
   amount: {
     errors: {
@@ -496,7 +496,7 @@ export const copy = {
       bankName: 'Bank name (optional)',
       bankNamePh: 'e.g. HDFC Bank',
       last4: 'Last 4 digits only',
-      last4Help: 'Never enter full account or card numbers',
+      last4Help: 'Never enter full account or card numbers. If your bank SMS shows only 3 digits, still enter the last 4.',
       last4Error: 'Enter exactly 4 digits to save',
       nicknameError: 'Give it a name',
       keyword: 'SMS sender keyword (optional)',
