@@ -80,6 +80,7 @@ export function AddBody() {
   const hide = useAddSheet((s) => s.hide);
   const startTab = useAddSheet((s) => s.tab);
   const startCash = useAddSheet((s) => s.cash);
+  const startCategory = useAddSheet((s) => s.categoryId);
 
   const [now] = useState(() => Date.now());
   const [catsVersion, setCatsVersion] = useState(0);
@@ -108,9 +109,9 @@ export function AddBody() {
     amount: '',
     occurredAt: now,
     note: '',
-    categoryId: null,
+    categoryId: startTab === 'exp' ? startCategory : null,
     accountId: startCash ? (cash?.id ?? null) : (cash?.id ?? banks[0]?.id ?? null),
-    sourceId: null,
+    sourceId: startTab === 'inc' ? startCategory : null,
     xferType: cardsList.length > 0 ? 'bill' : 'self',
     fromId: banks[0]?.id ?? null,
     toId: cardsList[0]?.id ?? banks[1]?.id ?? cash?.id ?? null,

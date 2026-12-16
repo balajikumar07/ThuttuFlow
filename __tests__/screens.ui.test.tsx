@@ -322,4 +322,40 @@ describe('Screen 3: Ledger', () => {
     await render(wrap(<Ledger />));
     expect(screen.getByTestId('ledger-empty')).toBeTruthy();
   });
+
+  it('smart search: plain words become removable chips; "where do i put" offers a category', async () => {
+    seedMonth(mockDb);
+    useLedgerStore.getState().open(monthKeyOf(Date.now()));
+    await render(wrap(<Ledger />));
+    const box = screen.getByTestId('ledger-search');
+
+    await fireEvent.changeText(box, 'food spent above 300');
+    expect(screen.getByTestId('ledger-smart-category')).toHaveTextContent('Food and dining');
+    expect(screen.getByTestId('ledger-smart-amount')).toHaveTextContent('Above ₹300');
+    expect(screen.getByTestId('ledger-count')).toHaveTextContent('1 txn');
+    // Removing the amount chip cuts it from the search text.
+    await fireEvent.press(screen.getByTestId('ledger-smart-amount'));
+    expect(useLedgerStore.getState().filter.q).toBe('food spent');
+
+    // A shop name: that shop only, with its usual category offered.
+    await fireEvent.changeText(box, 'swiggy');
+    expect(screen.getByTestId('ledger-hint')).toHaveTextContent(/swiggy usually goes in Food and dining/);
+    await fireEvent.press(screen.getByTestId('ledger-hint-all'));
+    expect(useLedgerStore.getState().filter.q).toBe('');
+    expect(useLedgerStore.getState().filter.categoryId).not.toBeNull();
+
+    // "Where do I put …": the Add sheet opens on that category.
+    useLedgerStore.getState().clear();
+    await fireEvent.changeText(screen.getByTestId('ledger-search'), 'where do i put gym fees');
+    expect(screen.getByTestId('ledger-hint')).toHaveTextContent(/Goes in Health and gym/);
+    await fireEvent.press(screen.getByTestId('ledger-hint-add'));
+    const add = useAddSheet.getState();
+    expect(add.open).toBe(true);
+    expect(add.categoryId).not.toBeNull();
+
+    // A date with no entries: "No match", not "No transactions yet".
+    await fireEvent.changeText(screen.getByTestId('ledger-search'), 'in 2020');
+    expect(screen.getByTestId('ledger-nomatch')).toBeTruthy();
+    expect(screen.getByTestId('ledger-chip-month')).toHaveTextContent('2020');
+  });
 });

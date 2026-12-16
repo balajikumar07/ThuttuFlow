@@ -24,6 +24,7 @@ Only the next ⬜ step may start, and only after the step before it is ✅.
 | Screen 8 — Reports and backup | 👀 Waiting for owner review | Built 2026-12-11 (frames 8A–8G); also Home 2D reminder, Home/Ledger export, 0H restore |
 | Phase 9a — SMS parser + "Paste sample SMS" test box | 👀 Waiting for owner review | Built 2026-12-11; 66 fake samples (HDFC, SBI, ICICI, Axis, Kotak), test page in Profile → SMS |
 | Phase 9b — Native SMS reader | 👀 Waiting for owner review | Built 2026-12-11; dev APK from GitHub Actions; needs a phone check with real bank SMS |
+| Extra — Ledger smart search (offline) | 👀 Waiting for owner review | Built 2026-12-16, owner asked for it before Phase 10 |
 | Phase 10 — Polish, hardening and release APK | ⬜ | SQLCipher on, no INTERNET, hardening checklist below, APK built on Linux (GitHub Actions or EAS; decide then) |
 
 ---
@@ -741,6 +742,39 @@ The owner asked for both screens in one step.
 5. Wait for a real bank SMS (or make a small UPI payment). With the app open it shows in Home and Ledger within a few seconds. With the app closed it shows the next time you open it.
 6. Optional: Profile → **UPI app notification tagging** on, give Notification access, make a GPay/PhonePe payment: the row shows "UPI · GPay".
 7. Older SMS (before activation) never appear.
+
+## Extra — Ledger smart search, offline (2026-12-16)
+The owner asked for "AI-like" search: describe what you want in plain words. Built **without** an AI model or the internet (owner chose the offline option; a cloud AI would break the no-network rule).
+
+### Done
+- **Same search box on the Ledger**, placeholder "Search or ask: “petrol in October”". Plain words become filters:
+  - **Categories:** your category names first, then unique words of those names ("gym", "groceries", "refund"), then a built-in English word list (`src/domain/searchWords.ts`: food, lunch, biryani → Food; petrol, diesel, auto, toll → Fuel; electricity bill, recharge → Bills; medicine → Health …). English only (owner: no Tamil/Hindi words; add your own words as categories or rules).
+    - "food bills" means Food; "bills" alone means Bills and utilities.
+    - A renamed or removed category is never guessed.
+  - **Shop names** (your rules in Profile → Rules, then built-in: Swiggy, Zomato, HPCL, BPCL, Indian Oil, Uber, Amazon, Airtel …) are searched as text, so "swiggy" shows Swiggy only. Their usual category is offered: "swiggy usually goes in Food and dining · See all Food and dining".
+  - **Dates:** `october`, `oct 2025`, `5 oct`, `1 oct to 15 nov`, `1 to 15 oct`, `1/10 to 15/11`, `nov to feb`, `today`, `yesterday`, `this week` (from Monday), `last week`, `last month`, `last 10 days`, `in 2025`. A month without a year is the most recent one. A date may cross months: the Ledger then loads that whole range and the month chip shows it.
+  - **Amounts:** `above 500`, `more than 2k`, `under 1,000`, `less than 1 lakh`, `between 200 and 800`.
+  - **Type:** spent / paid (expenses only: never transfers, card bills or borrowed money), received / income, card bill, transfer, needs review.
+  - **Accounts:** nickname, or digits (`cub`, `4821`, `x888`); "card" when you have one card.
+  - **Anything else** is a plain text search, as before (merchant, note, account, category, amount); every word must match.
+- **"Understood" chips** under the box show what was read; tapping one removes those words from the search.
+- **"Where do I put …" card:** "where do i put gym fees", "which category for biryani" → "Goes in Health and gym" + **Add an entry here** (the Add sheet opens with that category picked). Unknown things say so and point to Rules.
+- Chip filters picked by hand win over the search. The privacy eye masks amounts in chips.
+- Files: `src/domain/smartSearch.ts` (pure reader + `smartFilterRows` + `removePart`), `src/domain/searchWords.ts`, Ledger screen, Add sheet store (`categoryId` option).
+- Tests: `__tests__/smartSearch.test.ts` (28) and one Ledger UI test. Checks: typecheck ✅, lint ✅, tests ✅ (24 suites, 432 tests), Android export ✅. No new package, no DB change, no new APK.
+
+### Known gaps
+- It understands only the words in its list plus your categories, rules and account names. It does not understand full sentences or spelling mistakes.
+- When a category is found, other unknown words are not searched ("food ganesh" shows all Food). Shop names are always searched.
+- Home has no search box; search is on the Ledger only.
+
+### New UI, needs review
+- The "Understood" chip row and the "Goes in …" / "usually goes in …" card. No design frame; built from the existing chip, card and button styles.
+
+### How to see it on the phone
+1. Restart `npm run start:dev` (or `npm start` in Expo Go) and reload.
+2. Ledger → search box → try `petrol october`, `food above 300`, `1 oct to 15 oct`, `where do i put gym fees`, `swiggy`.
+3. Tap a chip under the box to remove that part. On "Goes in …", tap **Add an entry here**.
 
 ## Phase 10 hardening checklist (owner approved the goals, 2026-12-10)
 Goals: make copying slow and painful, and keep nothing valuable inside the app.

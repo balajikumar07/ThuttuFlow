@@ -1,6 +1,8 @@
 /**
  * Screen 3: Ledger. One month at a time, oldest first by default, grouped by day.
  * In / Out leave transfers out. Search matches merchant, note, account, category or amount.
+ * Smart search (offline): the same box reads plain words ("petrol october above 500") into
+ * filters, shown as removable chips; "where do I put …" offers a category.
  */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -8,16 +10,17 @@ import { Pressable, ScrollView, SectionList, StyleSheet, TextInput, View } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText, Button, Card, Chip, Icon, Money, Tile } from '@/components';
+import { isIconName } from '@/components/iconNames';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { TxDetailSheet } from '@/components/tx/TxDetailSheet';
 import { TxRow } from '@/components/tx/TxRow';
 import { copy } from '@/copy';
 import { useDb } from '@/db/DbProvider';
 import { listAccounts, listCategories, loadRows } from '@/db/queries/ledger';
+import { listRules } from '@/db/queries/profile';
 import { monthLabel, monthRange, recentMonths } from '@/domain/dates';
 import {
   accountShort,
-  filterRows,
   groupByDay,
   isFiltered,
   totals,
@@ -25,9 +28,12 @@ import {
   type LedgerRow,
   type TypeFilter,
 } from '@/domain/ledger';
+import { formatINR } from '@/domain/money';
+import { isSmart, parseSmartQuery, removePart, smartFilterRows, type SmartPart } from '@/domain/smartSearch';
 import { useAddSheet } from '@/state/addSheetStore';
 import { useDataStore } from '@/state/dataStore';
 import { useLedgerStore } from '@/state/ledgerStore';
+import { useUiStore } from '@/state/uiStore';
 import { RADIUS, SCREEN_PAD, TYPE, useTheme } from '@/theme';
 
 const G = copy.ledger;
@@ -46,15 +52,29 @@ export default function Ledger() {
   const [picker, setPicker] = useState<Picker>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
+  const masked = useUiStore((s) => s.masked);
 
-  const all = useMemo(() => {
-    void version;
-    return loadRows(db, monthRange(month));
-  }, [db, month, version]);
   const accounts = useMemo(() => listAccounts(db), [db]);
   const categories = useMemo(() => listCategories(db), [db]);
+  const rules = useMemo(() => {
+    void version;
+    return listRules(db);
+  }, [db, version]);
+  const smart = useMemo(
+    () => parseSmartQuery(filter.q, { categories, accounts, rules, now }),
+    [filter.q, categories, accounts, rules, now],
+  );
+  const smartOn = isSmart(smart);
 
-  const rows = useMemo(() => filterRows(all, filter), [all, filter]);
+  // A date in the search ("1 oct to 15 nov") replaces the month and may cross months.
+  const range = smart.range ?? monthRange(month);
+  const all = useMemo(() => {
+    void version;
+    return loadRows(db, range);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, range.start, range.end, version]);
+
+  const rows = useMemo(() => smartFilterRows(all, filter, smart), [all, filter, smart]);
   const sum = totals(rows);
   const sections = useMemo(() => groupByDay(rows, order), [rows, order]);
   const active = isFiltered(filter);
@@ -105,9 +125,13 @@ export default function Ledger() {
 
   const pick = (v: unknown) => {
     switch (picker) {
-      case 'month':
+      case 'month': {
         setMonth(v as string);
+        // Picking a month replaces a date typed in the search.
+        const date = smart.parts.find((p) => p.kind === 'date');
+        if (date) setFilter({ q: removePart(filter.q, date) });
         break;
+      }
       case 'type':
         setFilter({ type: v as TypeFilter });
         break;
@@ -122,6 +146,68 @@ export default function Ledger() {
         break;
     }
   };
+
+  const partLabel = (p: SmartPart): string => {
+    if (p.kind !== 'amount') return p.label;
+    const f = (x: number) => formatINR(x, { masked });
+    if (p.min != null && p.max != null) return G.smart.between(f(p.min), f(p.max));
+    return p.min != null ? G.smart.above(f(p.min)) : G.smart.under(f(p.max ?? 0));
+  };
+
+  // "Where do I put …" or a shop name: offer the category.
+  const hintCat = categories.find((c) => c.id === smart.hint) ?? null;
+  const textPart = smart.parts.find((p) => p.kind === 'text');
+  const showHint = smart.where || (hintCat !== null && !!textPart);
+  const addHere = () => {
+    if (!hintCat) return showAdd('exp');
+    showAdd(hintCat.kind === 'extra' ? 'inc' : 'exp', { categoryId: hintCat.id });
+  };
+  const hintCard = showHint ? (
+    <Card style={styles.hint} testID="ledger-hint">
+      <View style={[styles.row, { gap: 12 }]}>
+        <Tile
+          icon={hintCat && isIconName(hintCat.icon) ? hintCat.icon : 'search'}
+          size={40}
+          iconSize={20}
+          bg="brandSoft"
+          fg="link"
+          radius={12}
+        />
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText weight="semibold">
+            {!hintCat
+              ? G.smart.noHint
+              : smart.where
+                ? G.smart.goesIn(hintCat.name)
+                : G.smart.usually(smart.words.join(' '), hintCat.name)}
+          </AppText>
+          <AppText variant="caption" color="sub">
+            {!hintCat ? G.smart.noHintBody : smart.where ? G.smart.goesInBody : G.smart.usuallyBody}
+          </AppText>
+        </View>
+      </View>
+      <View style={[styles.row, { gap: 8, marginTop: 12 }]}>
+        {hintCat && !smart.where && textPart ? (
+          <Button
+            label={G.smart.seeAll(hintCat.name)}
+            variant="secondary"
+            onPress={() => {
+              setFilter({ q: removePart(filter.q, textPart), categoryId: hintCat.id });
+            }}
+            style={{ flex: 1 }}
+            testID="ledger-hint-all"
+          />
+        ) : null}
+        <Button
+          label={hintCat ? G.smart.addHere : G.smart.add}
+          icon="plus"
+          onPress={addHere}
+          style={{ flex: 1 }}
+          testID="ledger-hint-add"
+        />
+      </View>
+    </Card>
+  ) : null;
 
   const header = (
     <View style={{ backgroundColor: t.c.canvas, paddingTop: insets.top }}>
@@ -170,8 +256,43 @@ export default function Ledger() {
           ) : null}
         </View>
       </View>
+      {smartOn ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+          keyboardShouldPersistTaps="handled"
+          testID="ledger-smart"
+        >
+          <AppText variant="caption" color="sub">
+            {G.smart.understood}
+          </AppText>
+          {smart.parts
+            .filter((p) => p.kind !== 'where')
+            .map((p, i) => {
+              const label = partLabel(p);
+              return (
+                <Chip
+                  key={`${p.kind}-${i}`}
+                  label={label}
+                  on
+                  icon="x"
+                  onPress={() => setFilter({ q: removePart(filter.q, p) })}
+                  testID={`ledger-smart-${p.kind}`}
+                />
+              );
+            })}
+        </ScrollView>
+      ) : null}
+      {hintCard}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <Chip label={monthLabel(month)} on caret onPress={() => setPicker('month')} testID="ledger-chip-month" />
+        <Chip
+          label={smart.rangeLabel ?? monthLabel(month)}
+          on
+          caret
+          onPress={() => setPicker('month')}
+          testID="ledger-chip-month"
+        />
         <Chip
           label={filter.type === 'all' ? G.types.all : G.typeChip(G.types[filter.type])}
           on={filter.type !== 'all'}
@@ -225,7 +346,7 @@ export default function Ledger() {
   );
 
   const emptyBody =
-    all.length === 0 ? (
+    all.length === 0 && !active ? (
       <View style={styles.empty} testID="ledger-empty">
         <Tile icon="inbox" size={64} iconSize={28} bg="subtle" fg="muted" />
         <AppText variant="section">{G.emptyTitle}</AppText>
@@ -360,6 +481,7 @@ const styles = StyleSheet.create({
   chips: { gap: 8, paddingHorizontal: SCREEN_PAD, paddingBottom: 12, alignItems: 'center' },
   clearAll: { height: 36, justifyContent: 'center', paddingHorizontal: 8 },
   strip: { marginHorizontal: SCREEN_PAD, marginTop: 4, paddingVertical: 12, flexDirection: 'row' },
+  hint: { marginHorizontal: SCREEN_PAD, marginBottom: 12, padding: 14 },
   cell: { flex: 1, alignItems: 'center', gap: 2 },
   dayHead: { paddingHorizontal: SCREEN_PAD + 4, paddingTop: 18, paddingBottom: 8 },
   itemCard: { marginHorizontal: SCREEN_PAD, paddingHorizontal: 14, borderLeftWidth: 1, borderRightWidth: 1 },
